@@ -1,0 +1,327 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "A student learner profile storing nickname, avatar, 2x1-9x9 multiplication fact mastery, points, streaks, badges, unlocked avatars, and weekly trophies.",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique student profile identifier."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account that owns this student profile."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Kid-friendly display nickname shown on flashcards and the leaderboard."
+        },
+        "avatarId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_]+$",
+          "description": "Currently equipped mascot avatar identifier."
+        },
+        "unlockedAvatars": {
+          "type": "array",
+          "description": "Bounded list of unlocked avatar IDs (max 12)."
+        },
+        "earnedBadges": {
+          "type": "array",
+          "description": "Bounded list of earned collectible badge IDs (max 24)."
+        },
+        "weeklyTrophies": {
+          "type": "array",
+          "description": "Bounded list of claimed weekly trophy keys like 2026-W48_star (max 32)."
+        },
+        "totalPoints": {
+          "type": "number",
+          "description": "Cumulative all-time points earned across flashcards and games."
+        },
+        "weeklyPoints": {
+          "type": "number",
+          "description": "Points earned during currentWeekKey."
+        },
+        "currentWeekKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-W[0-9]{2}$",
+          "description": "ISO week identifier for the active weeklyPoints tally."
+        },
+        "bestStreak": {
+          "type": "number",
+          "description": "Longest consecutive correct answer streak achieved."
+        },
+        "gamesPlayed": {
+          "type": "number",
+          "description": "Total completed practice rounds and games."
+        },
+        "totalCorrect": {
+          "type": "number",
+          "description": "Total multiplication answers marked correct."
+        },
+        "totalAnswered": {
+          "type": "number",
+          "description": "Total multiplication answers attempted."
+        },
+        "masteredCount": {
+          "type": "number",
+          "description": "Count of facts from 2x1 to 9x9 currently at mastered level (0-72)."
+        },
+        "factMastery": {
+          "type": "object",
+          "description": "Map keyed by fact string (e.g. '7x8') storing compact mastery counters."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the student profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile update."
+        }
+      },
+      "required": [
+        "profileId",
+        "ownerUid",
+        "displayName",
+        "avatarId",
+        "unlockedAvatars",
+        "earnedBadges",
+        "weeklyTrophies",
+        "totalPoints",
+        "weeklyPoints",
+        "currentWeekKey",
+        "bestStreak",
+        "gamesPlayed",
+        "totalCorrect",
+        "totalAnswered",
+        "masteredCount",
+        "factMastery",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GameSession": {
+      "title": "GameSession",
+      "description": "Immutable record of a completed flashcard study round or multiplication game session.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique session identifier."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning account."
+        },
+        "profileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Student profile ID that completed this session."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["flashcards", "speed_quiz", "memory_match", "streak_challenge"],
+          "description": "Learning or game mode played."
+        },
+        "tableScope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12,
+          "pattern": "^(all|easy|tricky|weak|[2-9])$",
+          "description": "Selected multiplication table filter."
+        },
+        "score": {
+          "type": "number",
+          "description": "Points awarded for the session."
+        },
+        "correctCount": {
+          "type": "number",
+          "description": "Number of correct facts in the session."
+        },
+        "totalCount": {
+          "type": "number",
+          "description": "Total facts attempted in the session."
+        },
+        "bestStreak": {
+          "type": "number",
+          "description": "Best consecutive streak within this session."
+        },
+        "durationSec": {
+          "type": "number",
+          "description": "Duration of the session in seconds."
+        },
+        "weekKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-W[0-9]{2}$",
+          "description": "ISO week key in which the session took place."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the session finished."
+        }
+      },
+      "required": [
+        "sessionId",
+        "ownerUid",
+        "profileId",
+        "mode",
+        "tableScope",
+        "score",
+        "correctCount",
+        "totalCount",
+        "bestStreak",
+        "durationSec",
+        "weekKey",
+        "createdAt"
+      ]
+    },
+    "WeeklyLeaderboardEntry": {
+      "title": "WeeklyLeaderboardEntry",
+      "description": "Public, zero-PII weekly leaderboard snapshot for a student profile enabling shared classroom competition.",
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Deterministic entry ID formatted as {weekKey}_{profileId}."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account authorized to update this entry."
+        },
+        "profileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Student profile ID represented by this leaderboard entry."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Public student nickname (no PII)."
+        },
+        "avatarId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_]+$",
+          "description": "Equipped mascot avatar ID."
+        },
+        "weekKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-W[0-9]{2}$",
+          "description": "ISO week key for this leaderboard entry."
+        },
+        "weeklyPoints": {
+          "type": "number",
+          "description": "Points earned during weekKey."
+        },
+        "totalPoints": {
+          "type": "number",
+          "description": "Cumulative all-time points for All-Time Hall of Fame ranking."
+        },
+        "bestStreak": {
+          "type": "number",
+          "description": "Student best streak."
+        },
+        "masteredCount": {
+          "type": "number",
+          "description": "Facts mastered out of 72."
+        },
+        "accuracyPct": {
+          "type": "number",
+          "description": "Overall accuracy percentage (0-100)."
+        },
+        "gamesPlayed": {
+          "type": "number",
+          "description": "Total games completed."
+        },
+        "badgeCount": {
+          "type": "number",
+          "description": "Number of collectible badges unlocked."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Explicit visibility flag enforced by security rules (must be true)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this weekly entry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest score update."
+        }
+      },
+      "required": [
+        "entryId",
+        "ownerUid",
+        "profileId",
+        "displayName",
+        "avatarId",
+        "weekKey",
+        "weeklyPoints",
+        "totalPoints",
+        "bestStreak",
+        "masteredCount",
+        "accuracyPct",
+        "gamesPlayed",
+        "badgeCount",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/studentProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Private student learner profiles owned by an authenticated account."
+    },
+    "/gameSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/GameSession" },
+      "description": "Private immutable log of completed flashcard and math game sessions."
+    },
+    "/weeklyLeaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/WeeklyLeaderboardEntry" },
+      "description": "Shared cloud leaderboard entries with zero PII readable by signed-in learners."
+    }
+  }
+}
