@@ -1,28 +1,31 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Google Sans Flex", "Google Sans", "Kantumruy Pro", "Noto Sans Khmer", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Google Sans Flex", "Google Sans", "Kantumruy Pro", "Noto Sans Khmer", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Google Sans Flex", "Google Sans", "Kantumruy Pro", "Noto Sans Khmer", ui-sans-serif, system-ui, sans-serif;
 }
 
 :root {
-  --background: #F7F9FC;
+  --background: #F2F7FF;
   --surface: #FFFFFF;
-  --surface-muted: #EEF2F7;
-  --border: #DCE4EE;
+  --surface-muted: #E8F1FF;
+  --border: #D5E4FA;
   --ink: #0F172A;
   --ink-muted: #475569;
   --primary: #2563EB;
   --primary-dark: #1D4ED8;
-  --accent-gold: #D97706;
-  --accent-emerald: #059669;
-  --accent-coral: #E11D48;
+  --accent-gold: #F59E0B;
+  --accent-emerald: #10B981;
+  --accent-coral: #F43F5E;
+  --accent-violet: #7C3AED;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
+    font-variation-settings: "ROND" 100;
+    line-height: 1.55;
     background-color: var(--background);
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
@@ -30,6 +33,7 @@
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
+    font-variation-settings: "ROND" 100;
   }
 
   button, a, input, select {
@@ -45,9 +49,8 @@
 .classroom-grid-bg {
   background-color: #FFFFFF;
   background-image:
-    linear-gradient(to right, rgba(37, 99, 235, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(37, 99, 235, 0.045) 1px, transparent 1px);
-  background-size: 28px 28px;
+    radial-gradient(rgba(59, 130, 246, 0.12) 1.5px, transparent 1.5px);
+  background-size: 24px 24px;
 }
 
 .tabular-nums {

@@ -8,6 +8,8 @@ import {
   Heart,
   Play,
   RotateCcw,
+  Star,
+  Target,
   Trophy,
   XCircle,
   Zap,
@@ -73,8 +75,22 @@ interface GamesViewProps {
 
 const SPEED_DURATION_SEC = 60;
 
+const GAME_IMAGES = {
+  speed_quiz: '/src/assets/images/game_speed_quiz_1795798096123.jpg',
+  memory_match: '/src/assets/images/game_memory_match_1795798097311.jpg',
+  streak_challenge: '/src/assets/images/game_streak_challenge_1795798096712.jpg',
+} as const;
+
+const CHOICE_BTN_PALETTE = [
+  'bg-sky-500 border-sky-600 border-b-sky-700 text-white hover:bg-sky-600',
+  'bg-emerald-500 border-emerald-600 border-b-emerald-700 text-white hover:bg-emerald-600',
+  'bg-amber-400 border-amber-500 border-b-amber-600 text-slate-950 hover:bg-amber-300',
+  'bg-violet-500 border-violet-600 border-b-violet-700 text-white hover:bg-violet-600',
+];
+
 export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesViewProps) {
   const { activeProfile, playerSetupDone, recordCompletedRound } = useApp();
+  const [imgFailed, setImgFailed] = useState<Record<string, boolean>>({});
 
   const [screen, setScreen] = useState<GameScreenState>('TITLE_MENU');
   const [selectedMode, setSelectedMode] = useState<PlayableMode>('speed_quiz');
@@ -500,62 +516,93 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
 
   const comboLevel = streak >= 10 ? 4 : streak >= 6 ? 3 : streak >= 3 ? 2 : 1;
 
+  const handleRequestPlay = (mode: PlayableMode) => {
+    const hasNamedProfile =
+      playerSetupDone ||
+      (activeProfile.displayName.trim().length > 0 &&
+        activeProfile.profileId !== 'kid_starter_maya');
+    if (hasNamedProfile) {
+      startGame(mode);
+    } else {
+      setPendingMode(mode);
+    }
+  };
+
   if (screen === 'TITLE_MENU') {
+    const TABLE_CHIP_COLORS = [
+      'bg-sky-500 border-sky-700 text-white',
+      'bg-emerald-500 border-emerald-700 text-white',
+      'bg-amber-400 border-amber-600 text-slate-950',
+      'bg-rose-500 border-rose-700 text-white',
+      'bg-violet-500 border-violet-700 text-white',
+      'bg-cyan-500 border-cyan-700 text-white',
+      'bg-orange-500 border-orange-700 text-white',
+      'bg-pink-500 border-pink-700 text-white',
+    ];
+
     return (
-      <div className="space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h1
-              className="font-display text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight"
-              style={{ textWrap: 'balance' }}
-            >
-              Multiplication Games Arena
+      <div className="space-y-6">
+        {/* Compact Kid Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+              ហ្គេមមេគុណ
             </h1>
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-slate-600 mt-1.5 tabular-nums">
-              <span>Pick a table focus and test your 2×1–9×9 memory</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-medium text-slate-900">
-                Best streak: {activeProfile.bestStreak}
+            <div className="flex items-center gap-2 text-sm font-mono font-extrabold tabular-nums">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100 border border-amber-300 text-amber-800">
+                <Flame className="w-4 h-4 text-orange-500 fill-orange-400" />
+                {activeProfile.bestStreak}
               </span>
-              <span aria-hidden="true">·</span>
-              <span>{activeProfile.weeklyPoints} pts this week</span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-100 border border-sky-300 text-sky-800">
+                <Trophy className="w-4 h-4 text-sky-600" />
+                {activeProfile.weeklyPoints}
+              </span>
             </div>
           </div>
 
           <SoundControlsPopover />
         </div>
 
-        {/* Table Focus Selector */}
-        <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-base font-bold text-slate-900">
-              1. Pick Tables
-            </h2>
-            <span className="text-xs text-slate-500">
-              Playing: <strong className="text-slate-800">{formatTableScopeLabel(tableScope)}</strong>
+        {/* Colorful Table Focus Strip */}
+        <section className="bg-white border-2 border-sky-100 rounded-3xl p-3.5 sm:p-4 space-y-2.5 shadow-xs">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="font-display text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+              <Target className="w-4 h-4 text-sky-500" />
+              មេគុណ
+            </span>
+            <span className="text-xs font-extrabold text-sky-700 tabular-nums">
+              {formatTableScopeLabel(tableScope)}
             </span>
           </div>
 
           <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
             {(
               [
-                { id: 'all', label: 'All (2×–9×)' },
+                { id: 'all', label: 'ទាំងអស់' },
                 { id: 'easy', label: '2×–5×' },
                 { id: 'tricky', label: '6×–9×' },
-                { id: 'weak', label: 'Weak Facts' },
+                { id: 'weak', label: 'រៀនឡើងវិញ' },
                 ...TABLES.map((t) => ({ id: String(t) as TableScope, label: `${t}×` })),
               ] as { id: TableScope; label: string }[]
             ).map((opt) => {
               const active = tableScope === opt.id;
+              const num = Number(opt.id);
+              const activeColor =
+                !Number.isNaN(num) && num >= 2
+                  ? TABLE_CHIP_COLORS[(num - 2) % TABLE_CHIP_COLORS.length]
+                  : opt.id === 'weak'
+                    ? 'bg-rose-500 border-rose-700 text-white'
+                    : 'bg-sky-600 border-sky-800 text-white';
+
               return (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => setTableScope(opt.id)}
-                  className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 py-2 rounded-2xl text-sm font-display font-extrabold border-2 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      ? `${activeColor} border-b-4 shadow-xs`
+                      : 'bg-sky-50/70 text-slate-700 border-sky-100 hover:bg-sky-100/70'
                   }`}
                 >
                   {opt.label}
@@ -565,149 +612,175 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
           </div>
         </section>
 
-        {/* Three Tactile Game Mode Cards */}
-        <section className="space-y-3">
-          <h2 className="font-display text-base font-bold text-slate-900">
-            2. Choose a Game
-          </h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 items-stretch">
-            {/* Mode 1: Speed Quiz */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-5">
-              <div className="space-y-3">
-                <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center">
-                  <Zap className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="font-display text-xl font-bold text-slate-900">
-                    Speed Quiz
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    60 seconds · Combo multipliers up to 4×
-                  </p>
-                </div>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  Answer as many multiplication questions as fast as you can before the clock hits zero. Keep a streak going to multiply your weekly points.
-                </p>
+        {/* Three Illustrated Kid Game Cards */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 items-stretch">
+          {/* Mode 1: Speed Quiz */}
+          <div className="bg-white border-2 border-sky-200 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xs">
+            <div>
+              <div className="aspect-[4/3] w-full bg-sky-100 overflow-hidden relative">
+                {!imgFailed.speed_quiz ? (
+                  <img
+                    src={GAME_IMAGES.speed_quiz}
+                    alt="Speed Quiz"
+                    referrerPolicy="no-referrer"
+                    onError={() => setImgFailed((prev) => ({ ...prev, speed_quiz: true }))}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-sky-100 text-sky-600">
+                    <Zap className="w-16 h-16" />
+                  </div>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const hasNamedProfile =
-                    playerSetupDone ||
-                    (activeProfile.displayName.trim().length > 0 &&
-                      activeProfile.profileId !== 'kid_starter_maya');
-                  if (hasNamedProfile) {
-                    startGame('speed_quiz');
-                  } else {
-                    setPendingMode('speed_quiz');
-                  }
-                }}
-                className="w-full min-h-[52px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-blue-600 border-b-4 border-blue-800 text-white text-base font-bold hover:bg-blue-700 active:translate-y-0.5 transition-all cursor-pointer"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                Play Speed Quiz
-              </button>
+
+              <div className="p-4 sm:p-5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-2xl font-extrabold text-slate-900">
+                    ឆ្លើយរហ័ស
+                  </h2>
+                  <Zap className="w-6 h-6 text-sky-500 fill-sky-400 shrink-0" />
+                </div>
+
+                <div className="flex items-center gap-3 text-xs font-mono font-bold text-slate-600 tabular-nums">
+                  <span className="inline-flex items-center gap-1 text-sky-700">
+                    <Clock className="w-4 h-4" />
+                    60s
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-amber-600">
+                    <Flame className="w-4 h-4" />
+                    ×4
+                  </span>
+                </div>
+              </div>
             </div>
 
-            {/* Mode 2: Memory Match */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-5">
-              <div className="space-y-3">
-                <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
-                  <Grid className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="font-display text-xl font-bold text-slate-900">
-                    Memory Match
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Flip & pair equations with answers · Speed bonus
-                  </p>
-                </div>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  Flip two cards to pair an equation like 7 × 8 with its matching answer 56. Clear the whole board in fewer flips for top points.
-                </p>
+            <div className="px-4 sm:px-5 pb-4 sm:pb-5">
+              <button
+                type="button"
+                onClick={() => handleRequestPlay('speed_quiz')}
+                className="w-full min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-sky-500 border-b-4 border-sky-700 text-white font-display text-lg font-extrabold hover:bg-sky-600 active:translate-y-0.5 transition-all cursor-pointer"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                លេង
+              </button>
+            </div>
+          </div>
 
-                <div className="flex items-center gap-2 pt-1">
+          {/* Mode 2: Memory Match */}
+          <div className="bg-white border-2 border-emerald-200 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xs">
+            <div>
+              <div className="aspect-[4/3] w-full bg-emerald-100 overflow-hidden relative">
+                {!imgFailed.memory_match ? (
+                  <img
+                    src={GAME_IMAGES.memory_match}
+                    alt="ផ្គូផ្គងប័ណ្ណ"
+                    referrerPolicy="no-referrer"
+                    onError={() => setImgFailed((prev) => ({ ...prev, memory_match: true }))}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-emerald-100 text-emerald-600">
+                    <Grid className="w-16 h-16" />
+                  </div>
+                )}
+              </div>
+
+              <div className="p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-2xl font-extrabold text-slate-900">
+                    ផ្គូផ្គងប័ណ្ណ
+                  </h2>
+                  <Grid className="w-6 h-6 text-emerald-500 shrink-0" />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setMemoryPairCount(6)}
-                    className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
+                    className={`min-h-[42px] px-3 py-1.5 rounded-2xl text-xs font-display font-extrabold border-2 transition-colors cursor-pointer ${
                       memoryPairCount === 6
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                        ? 'bg-emerald-500 text-white border-emerald-600'
+                        : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
                     }`}
                   >
-                    12 Cards (6 Pairs)
+                    12 ប័ណ្ណ
                   </button>
                   <button
                     type="button"
                     onClick={() => setMemoryPairCount(8)}
-                    className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
+                    className={`min-h-[42px] px-3 py-1.5 rounded-2xl text-xs font-display font-extrabold border-2 transition-colors cursor-pointer ${
                       memoryPairCount === 8
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                        ? 'bg-emerald-500 text-white border-emerald-600'
+                        : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
                     }`}
                   >
-                    16 Cards (8 Pairs)
+                    16 ប័ណ្ណ
                   </button>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const hasNamedProfile =
-                    playerSetupDone ||
-                    (activeProfile.displayName.trim().length > 0 &&
-                      activeProfile.profileId !== 'kid_starter_maya');
-                  if (hasNamedProfile) {
-                    startGame('memory_match');
-                  } else {
-                    setPendingMode('memory_match');
-                  }
-                }}
-                className="w-full min-h-[52px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 border-b-4 border-emerald-800 text-white text-base font-bold hover:bg-emerald-700 active:translate-y-0.5 transition-all cursor-pointer"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                Play Memory Match
-              </button>
             </div>
 
-            {/* Mode 3: Streak Challenge */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-5">
-              <div className="space-y-3">
-                <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center">
-                  <Flame className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="font-display text-xl font-bold text-slate-900">
-                    Streak Challenge
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    3 hearts · Escalating difficulty · Endless climb
-                  </p>
-                </div>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  Climb as far as you can with 3 hearts. Questions grow tougher as your streak rises—unlock the 10-Streak and 25-Streak badges!
-                </p>
-              </div>
+            <div className="px-4 sm:px-5 pb-4 sm:pb-5">
               <button
                 type="button"
-                onClick={() => {
-                  const hasNamedProfile =
-                    playerSetupDone ||
-                    (activeProfile.displayName.trim().length > 0 &&
-                      activeProfile.profileId !== 'kid_starter_maya');
-                  if (hasNamedProfile) {
-                    startGame('streak_challenge');
-                  } else {
-                    setPendingMode('streak_challenge');
-                  }
-                }}
-                className="w-full min-h-[52px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-base font-bold hover:bg-amber-300 active:translate-y-0.5 transition-all cursor-pointer"
+                onClick={() => handleRequestPlay('memory_match')}
+                className="w-full min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white font-display text-lg font-extrabold hover:bg-emerald-600 active:translate-y-0.5 transition-all cursor-pointer"
               >
-                <Play className="w-4 h-4 fill-current" />
-                Play Streak Challenge
+                <Play className="w-5 h-5 fill-current" />
+                លេង
+              </button>
+            </div>
+          </div>
+
+          {/* Mode 3: Streak Climb */}
+          <div className="bg-white border-2 border-amber-200 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xs">
+            <div>
+              <div className="aspect-[4/3] w-full bg-amber-100 overflow-hidden relative">
+                {!imgFailed.streak_challenge ? (
+                  <img
+                    src={GAME_IMAGES.streak_challenge}
+                    alt="ឆ្លើយជាប់គ្នា"
+                    referrerPolicy="no-referrer"
+                    onError={() => setImgFailed((prev) => ({ ...prev, streak_challenge: true }))}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-amber-100 text-amber-600">
+                    <Flame className="w-16 h-16" />
+                  </div>
+                )}
+              </div>
+
+              <div className="p-4 sm:p-5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-2xl font-extrabold text-slate-900">
+                    ឆ្លើយជាប់គ្នា
+                  </h2>
+                  <Flame className="w-6 h-6 text-orange-500 fill-amber-400 shrink-0" />
+                </div>
+
+                <div className="flex items-center gap-3 text-xs font-mono font-bold tabular-nums">
+                  <span className="inline-flex items-center gap-1 text-rose-500">
+                    <Heart className="w-4 h-4 fill-rose-500" />
+                    <Heart className="w-4 h-4 fill-rose-500" />
+                    <Heart className="w-4 h-4 fill-rose-500" />
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-amber-700">
+                    <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+                    ∞
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-4 sm:px-5 pb-4 sm:pb-5">
+              <button
+                type="button"
+                onClick={() => handleRequestPlay('streak_challenge')}
+                className="w-full min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 font-display text-lg font-extrabold hover:bg-amber-300 active:translate-y-0.5 transition-all cursor-pointer"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                លេង
               </button>
             </div>
           </div>
@@ -715,7 +788,6 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
 
         <PreGamePlayerSheet
           open={pendingMode !== null}
-          gameMode={pendingMode ?? selectedMode}
           onClose={() => setPendingMode(null)}
           onConfirmStart={() => {
             const modeToStart = pendingMode ?? selectedMode;
@@ -730,86 +802,95 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
   if (screen === 'ROUND_SUMMARY' && summary) {
     const accuracy = Math.round((summary.correctCount / Math.max(1, summary.totalCount)) * 100);
     return (
-      <div className="max-w-2xl mx-auto space-y-6">
-        <div className="bg-white border-2 border-slate-200 border-b-[6px] border-b-slate-300 rounded-3xl p-6 sm:p-8 text-center space-y-6">
-          <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto">
-            <Trophy className="w-7 h-7" />
+      <div className="max-w-xl mx-auto space-y-5">
+        <div className="bg-white border-2 border-amber-200 border-b-[6px] border-b-amber-300 rounded-3xl p-6 sm:p-8 text-center space-y-6">
+          <div className="flex items-center justify-center gap-3">
+            <AvatarBadge avatarId={activeProfile.avatarId} size="md" />
+            <div className="w-16 h-16 rounded-2xl bg-amber-100 border-2 border-amber-300 text-amber-600 flex items-center justify-center">
+              <Trophy className="w-9 h-9" />
+            </div>
           </div>
 
           <div>
-            <p className="text-xs font-semibold text-blue-700">
+            <p className="text-xs font-extrabold text-sky-600">
               {formatGameModeLabel(summary.mode)} · {formatTableScopeLabel(summary.tableScope)}
             </p>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 mt-1">
-              +{summary.score} Points Earned!
+            <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-slate-900 mt-1 flex items-center justify-center gap-2 tabular-nums">
+              <Star className="w-9 h-9 text-amber-400 fill-amber-400" />
+              +{summary.score}
             </h1>
-            <p className="text-sm text-slate-600 mt-1">
-              Great job, {activeProfile.displayName}. Your mastery map and leaderboard score are updated.
+            <p className="font-display text-lg font-bold text-emerald-600 mt-1">
+              {activeProfile.displayName}!
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-100">
-            <div className="py-3 px-2 rounded-xl bg-slate-50 border border-slate-200/80">
-              <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums">
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3 pt-2 border-t border-sky-100">
+            <div className="py-3 px-2 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex flex-col items-center gap-1">
+              <Target className="w-5 h-5 text-emerald-600" />
+              <div className="font-mono text-2xl font-extrabold text-emerald-700 tabular-nums">
                 {accuracy}%
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">
-                Accuracy ({summary.correctCount}/{summary.totalCount})
+              <div className="text-[11px] font-mono font-bold text-emerald-600 tabular-nums">
+                {summary.correctCount}/{summary.totalCount}
               </div>
             </div>
-            <div className="py-3 px-2 rounded-xl bg-slate-50 border border-slate-200/80">
-              <div className="font-mono text-2xl font-bold text-amber-600 tabular-nums">
+            <div className="py-3 px-2 rounded-2xl bg-amber-50 border-2 border-amber-200 flex flex-col items-center gap-1">
+              <Flame className="w-5 h-5 text-orange-500 fill-amber-400" />
+              <div className="font-mono text-2xl font-extrabold text-amber-700 tabular-nums">
                 {summary.bestStreak}
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">Best Streak</div>
+              <div className="text-[11px] font-bold text-amber-700">ជាប់គ្នា</div>
             </div>
-            <div className="py-3 px-2 rounded-xl bg-slate-50 border border-slate-200/80">
-              <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums">
+            <div className="py-3 px-2 rounded-2xl bg-sky-50 border-2 border-sky-200 flex flex-col items-center gap-1">
+              <Clock className="w-5 h-5 text-sky-600" />
+              <div className="font-mono text-2xl font-extrabold text-sky-700 tabular-nums">
                 {summary.durationSec}s
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">Time Played</div>
+              <div className="text-[11px] font-bold text-sky-700">ពេលវេលា</div>
             </div>
           </div>
 
           {summary.newlyUnlocked.length > 0 && (
-            <div className="text-left p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
-                <Award className="w-4 h-4" />
-                New Rewards Unlocked This Round
+            <div className="text-left p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-2">
+              <div className="flex items-center gap-1.5 text-sm font-display font-extrabold text-amber-900">
+                <Award className="w-5 h-5 text-amber-600" />
+                បានរង្វាន់ថ្មី!
               </div>
-              <ul className="space-y-1 text-sm text-amber-950">
+              <ul className="space-y-1 text-sm text-amber-950 font-bold">
                 {summary.newlyUnlocked.map((u) => (
-                  <li key={u.id} className="font-medium">
-                    {u.title} — <span className="font-normal text-amber-800">{u.subtitle}</span>
+                  <li key={u.id} className="flex items-center gap-1.5">
+                    <Star className="w-4 h-4 text-amber-500 fill-amber-400 shrink-0" />
+                    <span>{u.title}</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
 
-          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
             <button
               type="button"
               onClick={() => startGame(summary.mode)}
-              className="min-h-[50px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-600 border-b-4 border-blue-800 text-white text-sm font-bold hover:bg-blue-700 active:translate-y-0.5 transition-all cursor-pointer whitespace-nowrap"
+              className="min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white font-display text-base font-extrabold hover:bg-emerald-600 active:translate-y-0.5 transition-all cursor-pointer whitespace-nowrap"
             >
-              <RotateCcw className="w-4 h-4" />
-              Play Again
+              <RotateCcw className="w-5 h-5" />
+              លេងម្តងទៀត
             </button>
             <button
               type="button"
               onClick={() => setScreen('TITLE_MENU')}
-              className="min-h-[48px] px-5 py-3 rounded-xl bg-slate-100 text-slate-800 text-sm font-bold hover:bg-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-sky-100 border-b-4 border-sky-300 text-sky-900 font-display text-base font-extrabold hover:bg-sky-200 active:translate-y-0.5 transition-all cursor-pointer whitespace-nowrap"
             >
-              Switch Game
+              <Grid className="w-5 h-5" />
+              ហ្គេម
             </button>
             <button
               type="button"
               onClick={onOpenLeaderboard}
-              className="min-h-[50px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-sm font-bold hover:bg-amber-300 active:translate-y-0.5 transition-all cursor-pointer whitespace-nowrap"
+              className="min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 font-display text-base font-extrabold hover:bg-amber-300 active:translate-y-0.5 transition-all cursor-pointer whitespace-nowrap"
             >
-              <Trophy className="w-4 h-4" />
-              View Leaderboard
+              <Trophy className="w-5 h-5" />
+              កំពូល
             </button>
           </div>
         </div>
@@ -820,33 +901,37 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
   // PLAYING SCREEN
   return (
     <div className="max-w-3xl mx-auto space-y-4 sm:space-y-5">
-      {/* Compact Kid-Friendly Mobile + Desktop Game HUD */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:px-5 sm:py-3.5 space-y-2.5 sm:space-y-0 sm:flex sm:items-center sm:justify-between gap-3">
+      {/* Compact Colorful Kid Game HUD */}
+      <div className="bg-white border-2 border-sky-100 rounded-3xl p-3 sm:px-5 sm:py-3.5 space-y-2.5 sm:space-y-0 sm:flex sm:items-center sm:justify-between gap-3 shadow-xs">
         <div className="flex items-center justify-between sm:justify-start gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <AvatarBadge avatarId={activeProfile.avatarId} size="xs" />
-            <span className="font-display font-bold text-sm text-slate-900 truncate max-w-[110px]">
+            <span className="font-display font-extrabold text-sm text-slate-900 truncate max-w-[100px]">
               {activeProfile.displayName}
             </span>
           </div>
 
-          <div className="flex items-center gap-3 text-sm tabular-nums">
-            <span className="font-mono font-bold text-blue-700">
-              {score} pts
+          <div className="flex items-center gap-2 text-sm tabular-nums">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-100 text-sky-800 font-mono font-extrabold">
+              <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
+              {score}
             </span>
-            <span className="inline-flex items-center gap-1 font-mono font-semibold text-amber-700">
-              <Flame className="w-4 h-4 text-amber-600" />
-              {streak} {comboLevel > 1 ? `(${comboLevel}×)` : ''}
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 font-mono font-extrabold">
+              <Flame className="w-4 h-4 text-orange-500 fill-orange-400" />
+              {streak}
+              {comboLevel > 1 ? ` ×${comboLevel}` : ''}
             </span>
           </div>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-2.5 pt-2 border-t border-slate-100 sm:pt-0 sm:border-t-0">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between sm:justify-end gap-2.5 pt-2 border-t border-sky-100 sm:pt-0 sm:border-t-0">
+          <div className="flex items-center gap-2">
             {selectedMode === 'speed_quiz' && (
               <span
-                className={`inline-flex items-center gap-1 font-mono text-base font-extrabold tabular-nums ${
-                  timeLeft <= 10 ? 'text-rose-600' : 'text-slate-900'
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-mono text-base font-extrabold tabular-nums ${
+                  timeLeft <= 10
+                    ? 'bg-rose-100 text-rose-600'
+                    : 'bg-sky-50 text-sky-900'
                 }`}
               >
                 <Clock className="w-4 h-4" />
@@ -855,19 +940,19 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
             )}
 
             {selectedMode === 'memory_match' && (
-              <span className="inline-flex items-center gap-1.5 font-mono text-xs sm:text-sm font-semibold text-slate-700 tabular-nums">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 font-mono text-xs sm:text-sm font-extrabold text-emerald-800 tabular-nums">
                 <Clock className="w-4 h-4" />
                 {memoryElapsed}s · {memoryMatchedPairs}/{memoryPairCount}
               </span>
             )}
 
             {selectedMode === 'streak_challenge' && (
-              <div className="flex items-center gap-1" aria-label={`${hearts} of 3 hearts remaining`}>
+              <div className="flex items-center gap-1" aria-label={`${hearts} of 3 hearts`}>
                 {[1, 2, 3].map((h) => (
                   <Heart
                     key={h}
-                    className={`w-5 h-5 ${
-                      h <= hearts ? 'text-rose-500 fill-rose-500' : 'text-slate-200'
+                    className={`w-6 h-6 transition-transform ${
+                      h <= hearts ? 'text-rose-500 fill-rose-500 scale-100' : 'text-slate-200 scale-90'
                     }`}
                   />
                 ))}
@@ -886,48 +971,48 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
                   setScreen('TITLE_MENU');
                 }
               }}
-              className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[42px] px-3.5 py-1.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xs font-display font-extrabold text-slate-700 transition-colors cursor-pointer whitespace-nowrap"
             >
-              {totalCount > 0 ? 'Finish' : 'Exit'}
+              {totalCount > 0 ? 'បញ្ចប់' : 'ចេញ'}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Speed Quiz Timer Bar */}
+      {/* Speed Quiz Colorful Timer Bar */}
       {selectedMode === 'speed_quiz' && (
-        <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+        <div className="w-full h-3.5 rounded-full bg-sky-100 border border-sky-200 overflow-hidden">
           <div
-            className={`h-full transition-all duration-500 ${
-              timeLeft <= 10 ? 'bg-rose-500' : 'bg-blue-600'
+            className={`h-full rounded-full transition-all duration-500 ${
+              timeLeft <= 10 ? 'bg-rose-500' : timeLeft <= 25 ? 'bg-amber-400' : 'bg-sky-500'
             }`}
             style={{ width: `${(timeLeft / SPEED_DURATION_SEC) * 100}%` }}
           />
         </div>
       )}
 
-      {/* Active Arena: Speed Quiz OR Streak Challenge */}
+      {/* Active Arena: Speed Quiz OR Streak Climb */}
       {selectedMode !== 'memory_match' ? (
-        <div className="classroom-grid-bg border-2 border-slate-200 border-b-[6px] border-b-slate-300 rounded-3xl p-5 sm:p-10 space-y-6 sm:space-y-8">
+        <div className="classroom-grid-bg border-2 border-sky-200 border-b-[6px] border-b-sky-300 rounded-3xl p-5 sm:p-10 space-y-6 sm:space-y-8">
           <div className="text-center space-y-2">
-            <div className="text-xs font-medium text-slate-500">
-              {formatTableScopeLabel(tableScope)} · Question {totalCount + 1}
+            <div className="font-mono text-xs font-bold text-sky-700 tabular-nums">
+              #{totalCount + 1} · {formatTableScopeLabel(tableScope)}
             </div>
-            <div className="font-display text-5xl sm:text-7xl font-extrabold text-slate-900 tracking-tight tabular-nums py-2">
-              {currentFact.a} <span className="text-blue-600">×</span> {currentFact.b}{' '}
-              <span className="text-slate-300">= ?</span>
+            <div className="font-display text-6xl sm:text-8xl font-extrabold text-slate-900 tracking-tight tabular-nums py-2">
+              {currentFact.a} <span className="text-sky-500">×</span> {currentFact.b}{' '}
+              <span className="text-amber-400">= ?</span>
             </div>
 
-            <div className="min-h-[24px] flex items-center justify-center">
+            <div className="min-h-[32px] flex items-center justify-center">
               {feedback?.status === 'correct' && (
-                <span className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700">
-                  <CheckCircle2 className="w-4 h-4" />
-                  Correct! {currentFact.a} × {currentFact.b} = {feedback.expected}
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-2xl bg-emerald-100 text-base font-display font-extrabold text-emerald-700 tabular-nums">
+                  <CheckCircle2 className="w-5 h-5" />
+                  {currentFact.a} × {currentFact.b} = {feedback.expected}
                 </span>
               )}
               {feedback?.status === 'wrong' && (
-                <span className="inline-flex items-center gap-1.5 text-sm font-bold text-rose-700">
-                  <XCircle className="w-4 h-4" />
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-2xl bg-rose-100 text-base font-display font-extrabold text-rose-700 tabular-nums">
+                  <XCircle className="w-5 h-5" />
                   {currentFact.a} × {currentFact.b} = {feedback.expected}
                 </span>
               )}
@@ -936,17 +1021,21 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
 
           <div className="grid grid-cols-2 gap-3 sm:gap-4 max-w-xl mx-auto">
             {choices.map((choice, idx) => {
-              let btnStyle =
-                'bg-white border-2 border-slate-200 border-b-[5px] border-b-slate-300 text-slate-900 hover:border-blue-400 hover:bg-blue-50/40';
+              let btnStyle = `${CHOICE_BTN_PALETTE[idx % CHOICE_BTN_PALETTE.length]} border-2 border-b-[6px]`;
+              let statusIcon: React.ReactNode = null;
+
               if (feedback) {
                 if (choice === feedback.expected) {
                   btnStyle =
-                    'bg-emerald-600 border-2 border-emerald-700 border-b-[5px] border-b-emerald-800 text-white';
+                    'bg-emerald-500 border-2 border-emerald-600 border-b-[6px] border-b-emerald-700 text-white scale-[1.02]';
+                  statusIcon = <CheckCircle2 className="w-7 h-7 shrink-0" />;
                 } else if (choice === feedback.picked && feedback.status === 'wrong') {
                   btnStyle =
-                    'bg-rose-600 border-2 border-rose-700 border-b-[5px] border-b-rose-800 text-white';
+                    'bg-rose-500 border-2 border-rose-600 border-b-[6px] border-b-rose-700 text-white';
+                  statusIcon = <XCircle className="w-7 h-7 shrink-0" />;
                 } else {
-                  btnStyle = 'bg-slate-50 border-2 border-slate-200 text-slate-400';
+                  btnStyle =
+                    'bg-slate-100 border-2 border-slate-200 border-b-[4px] border-b-slate-300 text-slate-400 opacity-60';
                 }
               }
 
@@ -956,20 +1045,21 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
                   type="button"
                   disabled={Boolean(feedback)}
                   onClick={() => handleQuizAnswer(choice)}
-                  className={`relative min-h-[78px] sm:min-h-[92px] py-4 px-3 rounded-2xl font-display text-3xl sm:text-4xl font-extrabold tabular-nums transition-all active:translate-y-0.5 cursor-pointer ${btnStyle}`}
+                  className={`relative min-h-[82px] sm:min-h-[98px] py-4 px-3 rounded-2xl font-display text-4xl sm:text-5xl font-extrabold tabular-nums inline-flex items-center justify-center gap-2 transition-all active:translate-y-0.5 cursor-pointer ${btnStyle}`}
                 >
-                  <span className="hidden sm:block absolute top-2.5 left-3.5 text-xs font-mono opacity-45">
+                  <span className="hidden sm:block absolute top-2.5 left-3.5 text-xs font-mono opacity-60">
                     {idx + 1}
                   </span>
-                  {choice}
+                  {statusIcon}
+                  <span>{choice}</span>
                 </button>
               );
             })}
           </div>
         </div>
       ) : (
-        /* Active Arena: Memory Match Board */
-        <div className="bg-white border-2 border-slate-200 rounded-3xl p-3.5 sm:p-6">
+        /* Active Arena: Colorful Memory Match Board */
+        <div className="bg-white border-2 border-emerald-200 rounded-3xl p-3.5 sm:p-6 shadow-xs">
           <div
             className={`grid gap-2.5 sm:gap-3 ${
               memoryPairCount === 8 ? 'grid-cols-4' : 'grid-cols-3 sm:grid-cols-4'
@@ -983,27 +1073,27 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
                   type="button"
                   disabled={tile.matched || memoryLocked}
                   onClick={() => handleMemoryFlip(tile.uid)}
-                  className={`min-h-[82px] sm:min-h-[104px] rounded-2xl border-2 border-b-[5px] flex flex-col items-center justify-center p-1.5 sm:p-2 transition-all active:translate-y-0.5 cursor-pointer select-none ${
+                  className={`min-h-[84px] sm:min-h-[108px] rounded-2xl border-2 border-b-[5px] flex flex-col items-center justify-center p-1.5 sm:p-2 transition-all active:translate-y-0.5 cursor-pointer select-none ${
                     tile.matched
-                      ? 'bg-emerald-50 border-emerald-300 border-b-emerald-400 text-emerald-900'
+                      ? 'bg-emerald-100 border-emerald-400 border-b-emerald-500 text-emerald-900'
                       : isOpen
                         ? tile.kind === 'equation'
-                          ? 'bg-blue-50 border-blue-400 border-b-blue-500 text-blue-950'
-                          : 'bg-amber-50 border-amber-400 border-b-amber-500 text-amber-950'
-                        : 'bg-slate-900 border-slate-800 border-b-slate-950 text-slate-200 hover:bg-slate-800'
+                          ? 'bg-sky-100 border-sky-400 border-b-sky-500 text-sky-950'
+                          : 'bg-amber-100 border-amber-400 border-b-amber-500 text-amber-950'
+                        : 'bg-sky-500 border-sky-600 border-b-sky-700 text-white hover:bg-sky-600'
                   }`}
                 >
                   {isOpen ? (
                     <>
-                      <span className="text-[10px] font-semibold opacity-65 mb-0.5">
-                        {tile.matched ? 'Match ✓' : tile.kind === 'equation' ? 'Fact' : 'Answer'}
-                      </span>
-                      <span className="font-display text-lg sm:text-2xl font-extrabold tabular-nums">
+                      {tile.matched && (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 mb-0.5" />
+                      )}
+                      <span className="font-display text-xl sm:text-2xl font-extrabold tabular-nums">
                         {tile.label}
                       </span>
                     </>
                   ) : (
-                    <span className="font-display text-2xl font-bold text-amber-400">×</span>
+                    <Star className="w-8 h-8 text-amber-300 fill-amber-300" />
                   )}
                 </button>
               );

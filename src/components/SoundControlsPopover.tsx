@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Volume2, VolumeX, X } from 'lucide-react';
+import { Check, Music, Volume2, VolumeX, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
   playCorrectSound,
@@ -8,10 +8,10 @@ import {
   SoundTheme,
 } from '../lib/sound';
 
-const SOUND_THEMES: { id: SoundTheme; label: string }[] = [
-  { id: 'marimba', label: 'Marimba' },
-  { id: 'arcade', label: 'Arcade' },
-  { id: 'bell', label: 'Bell' },
+const SOUND_THEMES: { id: SoundTheme; label: string; activeClass: string }[] = [
+  { id: 'marimba', label: 'រនាត', activeClass: 'bg-sky-500 text-white shadow-xs' },
+  { id: 'arcade', label: 'ហ្គេម', activeClass: 'bg-violet-500 text-white shadow-xs' },
+  { id: 'bell', label: 'កណ្តឹង', activeClass: 'bg-amber-400 text-slate-950 shadow-xs' },
 ];
 
 export function SoundControlsPopover() {
@@ -58,31 +58,33 @@ export function SoundControlsPopover() {
     <div className={isMobileSheet ? 'space-y-5' : 'space-y-4'}>
       <div className="flex items-center justify-between gap-2">
         <span
-          className={`font-display font-bold text-slate-900 ${
+          className={`inline-flex items-center gap-2 font-display font-extrabold text-slate-900 ${
             isMobileSheet ? 'text-lg' : 'text-sm'
           }`}
         >
-          Sound Effects
+          <Music className="w-5 h-5 text-sky-600" />
+          សំឡេង
         </span>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={toggleMuted}
-            className={`rounded-xl font-semibold border transition-colors cursor-pointer ${
-              isMobileSheet ? 'min-h-[40px] px-3.5 text-sm' : 'px-2.5 py-1 text-xs rounded-lg'
+            className={`inline-flex items-center gap-1.5 rounded-xl font-bold border-2 transition-colors cursor-pointer ${
+              isMobileSheet ? 'min-h-[42px] px-3.5 text-sm' : 'px-2.5 py-1 text-xs rounded-lg'
             } ${
               muted
-                ? 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
-                : 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100'
+                ? 'bg-rose-50 border-rose-300 text-rose-700 hover:bg-rose-100'
+                : 'bg-sky-50 border-sky-300 text-sky-700 hover:bg-sky-100'
             }`}
           >
-            {muted ? 'Unmute' : 'Mute'}
+            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            {muted ? 'បិទ' : 'បើក'}
           </button>
           {isMobileSheet && (
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Close sound settings"
+              aria-label="បិទ"
               className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -91,17 +93,18 @@ export function SoundControlsPopover() {
         </div>
       </div>
 
-      {/* Volume Slider with explicit label & numeric value */}
+      {/* Volume Slider */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <label
             htmlFor={isMobileSheet ? 'sound-volume-slider-mobile' : 'sound-volume-slider'}
-            className={`font-semibold text-slate-700 ${isMobileSheet ? 'text-sm' : 'text-xs'}`}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600"
           >
-            Volume
+            <Volume2 className="w-4 h-4 text-sky-600" />
+            កម្រិតសំឡេង
           </label>
           <span
-            className={`font-mono font-bold text-slate-900 tabular-nums ${
+            className={`font-mono font-extrabold text-sky-700 tabular-nums ${
               isMobileSheet ? 'text-sm' : 'text-xs'
             }`}
           >
@@ -120,55 +123,49 @@ export function SoundControlsPopover() {
             if (muted && next > 0) toggleMuted();
             updateVolume(next);
           }}
-          className={`w-full accent-blue-600 cursor-pointer ${isMobileSheet ? 'h-3' : ''}`}
+          className={`w-full accent-sky-500 cursor-pointer ${isMobileSheet ? 'h-3' : ''}`}
         />
       </div>
 
-      {/* Sound Theme Segmented Selector */}
-      <div className="space-y-2">
-        <div className={`font-semibold text-slate-700 ${isMobileSheet ? 'text-sm' : 'text-xs'}`}>
-          Sound Style
-        </div>
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
-          {SOUND_THEMES.map((item) => {
-            const active = soundTheme === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  updateSoundTheme(item.id);
-                  if (muted) toggleMuted();
-                  window.setTimeout(() => playCorrectSound(2), 15);
-                }}
-                className={`rounded-lg font-semibold transition-colors cursor-pointer ${
-                  isMobileSheet ? 'min-h-[44px] text-sm' : 'py-1.5 text-xs'
-                } ${
-                  active
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
+      {/* Colorful Sound Style Selector */}
+      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-sky-50 border border-sky-100">
+        {SOUND_THEMES.map((item) => {
+          const active = soundTheme === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                updateSoundTheme(item.id);
+                if (muted) toggleMuted();
+                window.setTimeout(() => playCorrectSound(2), 15);
+              }}
+              className={`rounded-xl font-bold transition-all cursor-pointer ${
+                isMobileSheet ? 'min-h-[44px] text-sm' : 'py-2 text-xs'
+              } ${
+                active ? item.activeClass : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Quick Sound Preview */}
-      <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+      {/* Big Tactile Correct & Wrong Sound Test Buttons */}
+      <div className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
           onClick={() => {
             if (muted) toggleMuted();
             playCorrectSound(3);
           }}
-          className={`rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold hover:bg-emerald-100 transition-colors cursor-pointer whitespace-nowrap ${
-            isMobileSheet ? 'min-h-[48px] text-sm px-3' : 'py-2 px-2.5 text-xs'
+          className={`inline-flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white font-display font-extrabold hover:bg-emerald-600 active:translate-y-0.5 transition-all cursor-pointer whitespace-nowrap ${
+            isMobileSheet ? 'min-h-[50px] text-sm px-3' : 'py-2.5 px-2.5 text-xs'
           }`}
         >
-          Test Correct
+          <Check className="w-4 h-4 stroke-[3]" />
+          ត្រូវ
         </button>
         <button
           type="button"
@@ -176,11 +173,12 @@ export function SoundControlsPopover() {
             if (muted) toggleMuted();
             playWrongSound();
           }}
-          className={`rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-bold hover:bg-rose-100 transition-colors cursor-pointer whitespace-nowrap ${
-            isMobileSheet ? 'min-h-[48px] text-sm px-3' : 'py-2 px-2.5 text-xs'
+          className={`inline-flex items-center justify-center gap-1.5 rounded-2xl bg-rose-500 border-b-4 border-rose-700 text-white font-display font-extrabold hover:bg-rose-600 active:translate-y-0.5 transition-all cursor-pointer whitespace-nowrap ${
+            isMobileSheet ? 'min-h-[50px] text-sm px-3' : 'py-2.5 px-2.5 text-xs'
           }`}
         >
-          Test Wrong
+          <X className="w-4 h-4 stroke-[3]" />
+          ខុស
         </button>
       </div>
     </div>
@@ -193,31 +191,31 @@ export function SoundControlsPopover() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        aria-label={muted ? 'Sound settings (muted)' : 'Sound settings'}
-        className={`inline-flex items-center gap-1.5 h-11 sm:h-10 px-3.5 sm:px-3 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+        aria-label={muted ? 'បិទសំឡេង' : 'បើកសំឡេង'}
+        className={`inline-flex items-center justify-center gap-1.5 h-11 sm:h-10 px-3.5 rounded-2xl border-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
           muted
             ? 'bg-slate-100 border-slate-200 text-slate-500 hover:text-slate-800'
-            : 'bg-white border-slate-200 text-slate-700 hover:text-slate-900 hover:border-slate-300'
+            : 'bg-white border-sky-200 text-sky-700 hover:bg-sky-50'
         }`}
       >
-        {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-blue-600" />}
-        <span>{muted ? 'Muted' : 'Sound'}</span>
+        {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5 text-sky-600" />}
+        <span className="hidden sm:inline">{muted ? 'បិទ' : 'សំឡេង'}</span>
       </button>
 
-      {/* Desktop / Tablet Anchored Popover (auto-aligns left or right to never clip) */}
+      {/* Desktop / Tablet Anchored Popover */}
       {open && (
         <div
           role="dialog"
           aria-label="Sound settings"
           className={`hidden sm:block absolute ${
             alignRight ? 'right-0' : 'left-0'
-          } mt-2 w-72 bg-white border border-slate-200 rounded-2xl shadow-lg p-4 z-50`}
+          } mt-2 w-72 bg-white border-2 border-sky-100 rounded-3xl shadow-xl p-4 z-50`}
         >
           {renderControlsBody(false)}
         </div>
       )}
 
-      {/* Mobile Full-Width Kid-Friendly Bottom Sheet (portaled above bottom tab bar) */}
+      {/* Mobile Full-Width Kid-Friendly Bottom Sheet */}
       {open &&
         typeof document !== 'undefined' &&
         createPortal(
@@ -230,7 +228,7 @@ export function SoundControlsPopover() {
               if (e.target === e.currentTarget) setOpen(false);
             }}
           >
-            <div className="w-full max-w-md bg-white border-t border-slate-200 rounded-t-3xl shadow-2xl px-5 pt-3 pb-7">
+            <div className="w-full max-w-md bg-white border-t-2 border-sky-100 rounded-t-3xl shadow-2xl px-5 pt-3 pb-7">
               <div className="w-10 h-1.5 rounded-full bg-slate-300 mx-auto mb-4" />
               {renderControlsBody(true)}
             </div>

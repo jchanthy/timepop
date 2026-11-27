@@ -1,21 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Play, UserPlus, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { formatGameModeLabel } from '../lib/mathData';
 import { AVATAR_CATALOG } from '../lib/rewardsCatalog';
 import { playCardFlip } from '../lib/sound';
 import { AvatarBadge } from './AvatarBadge';
 
 interface PreGamePlayerSheetProps {
   open: boolean;
-  gameMode: 'speed_quiz' | 'memory_match' | 'streak_challenge';
   onClose: () => void;
   onConfirmStart: () => void;
 }
 
 export function PreGamePlayerSheet({
   open,
-  gameMode,
   onClose,
   onConfirmStart,
 }: PreGamePlayerSheetProps) {
@@ -93,23 +90,18 @@ export function PreGamePlayerSheet({
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 pt-3 sm:pt-5 pb-3 border-b border-slate-100">
-          <div>
-            <p className="text-xs font-semibold text-blue-600">
-              Before Starting {formatGameModeLabel(gameMode)}
-            </p>
-            <h2
-              id="pregame-player-title"
-              className="font-display text-2xl font-extrabold text-slate-900"
-            >
-              Who is Playing?
-            </h2>
-          </div>
+        <div className="flex items-center justify-between px-5 sm:px-6 pt-3 sm:pt-5 pb-3 border-b border-sky-100">
+          <h2
+            id="pregame-player-title"
+            className="font-display text-2xl font-extrabold text-slate-900"
+          >
+            ឈ្មោះ និង រូបតំណាង
+          </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close player setup"
-            className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+            aria-label="បិទ"
+            className="min-h-[44px] min-w-[44px] rounded-2xl flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-sky-50 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -117,46 +109,42 @@ export function PreGamePlayerSheet({
 
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-5">
-          {/* Quick Saved Kid Switcher (when multiple kids share a phone/tablet) */}
           {profiles.length > 1 && !isNewKid && (
-            <div className="space-y-2">
-              <div className="text-xs font-semibold text-slate-500">Saved Players</div>
-              <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                {profiles.map((p) => {
-                  const isCurrent = p.profileId === activeProfile.profileId;
-                  return (
-                    <button
-                      key={p.profileId}
-                      type="button"
-                      onClick={() => {
-                        playCardFlip();
-                        selectProfile(p.profileId);
-                        setNameInput(p.displayName);
-                        setSelectedAvatar(p.avatarId);
-                      }}
-                      className={`inline-flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 min-h-[44px] rounded-xl border text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                        isCurrent
-                          ? 'bg-blue-50 border-blue-400 text-blue-900'
-                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <AvatarBadge avatarId={p.avatarId} size="xs" />
-                      <span>{p.displayName}</span>
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {profiles.map((p) => {
+                const isCurrent = p.profileId === activeProfile.profileId;
+                return (
+                  <button
+                    key={p.profileId}
+                    type="button"
+                    onClick={() => {
+                      playCardFlip();
+                      selectProfile(p.profileId);
+                      setNameInput(p.displayName);
+                      setSelectedAvatar(p.avatarId);
+                    }}
+                    className={`inline-flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 min-h-[44px] rounded-2xl border-2 text-sm font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      isCurrent
+                        ? 'bg-sky-50 border-sky-400 text-sky-900'
+                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <AvatarBadge avatarId={p.avatarId} size="xs" />
+                    <span>{p.displayName}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
-          {/* Step 1: Enter Kid Name */}
+          {/* Step 1: Kid Name */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label
                 htmlFor="pregame-kid-name"
-                className="text-sm font-bold text-slate-900"
+                className="text-sm font-display font-extrabold text-slate-800"
               >
-                1. Type Your Name
+                ១. ឈ្មោះ
               </label>
               {playerSetupDone && !isNewKid && (
                 <button
@@ -166,10 +154,10 @@ export function PreGamePlayerSheet({
                     setNameInput('');
                     setSelectedAvatar('fox');
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-800 cursor-pointer"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
-                  New Player
+                  ក្មេងថ្មី
                 </button>
               )}
               {isNewKid && (
@@ -180,9 +168,9 @@ export function PreGamePlayerSheet({
                     setNameInput(activeProfile.displayName);
                     setSelectedAvatar(activeProfile.avatarId);
                   }}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                  className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
                 >
-                  Back to {activeProfile.displayName}
+                  {activeProfile.displayName}
                 </button>
               )}
             </div>
@@ -195,15 +183,15 @@ export function PreGamePlayerSheet({
               maxLength={24}
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
-              placeholder="Enter your name (e.g. Leo)"
-              className="w-full h-14 px-4 rounded-2xl border-2 border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 text-lg font-display font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-sans placeholder:font-normal transition-colors"
+              placeholder="សរសេរឈ្មោះ..."
+              className="w-full h-14 px-4 rounded-2xl border-2 border-sky-200 bg-sky-50/50 focus:bg-white focus:border-sky-500 text-lg font-display font-extrabold text-slate-900 placeholder:text-slate-400 placeholder:font-sans placeholder:font-normal transition-colors"
             />
           </div>
 
-          {/* Step 2: Choose Mascot Avatar */}
-          <div className="space-y-2.5">
-            <div className="text-sm font-bold text-slate-900">
-              2. Pick Your Avatar
+          {/* Step 2: Avatar Picker */}
+          <div className="space-y-2">
+            <div className="text-sm font-display font-extrabold text-slate-800">
+              ២. រូបតំណាង
             </div>
             <div className="grid grid-cols-2 gap-3">
               {selectableAvatars.map((avatar) => {
@@ -216,19 +204,19 @@ export function PreGamePlayerSheet({
                       playCardFlip();
                       setSelectedAvatar(avatar.id);
                     }}
-                    className={`relative flex flex-col items-center justify-center gap-2 p-3.5 min-h-[112px] rounded-2xl border-2 transition-all active:scale-[0.98] cursor-pointer ${
+                    className={`relative flex flex-col items-center justify-center gap-2 p-3 min-h-[112px] rounded-2xl border-2 transition-all active:scale-[0.98] cursor-pointer ${
                       picked
-                        ? 'border-blue-600 bg-blue-50/70 shadow-xs'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
+                        ? 'border-sky-500 bg-sky-50 shadow-xs'
+                        : 'border-slate-200 bg-white hover:border-sky-200'
                     }`}
                   >
                     {picked && (
-                      <span className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center">
+                      <span className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center">
                         <Check className="w-3.5 h-3.5 stroke-[3]" />
                       </span>
                     )}
                     <AvatarBadge avatarId={avatar.id} size="md" />
-                    <span className="font-display text-sm font-bold text-slate-900">
+                    <span className="font-display text-sm font-extrabold text-slate-900">
                       {avatar.name}
                     </span>
                   </button>
@@ -237,15 +225,15 @@ export function PreGamePlayerSheet({
             </div>
           </div>
 
-          {/* Big Thumb-Friendly Start CTA */}
-          <div className="pt-2 pb-1">
+          {/* Big Play Button */}
+          <div className="pt-1 pb-1">
             <button
               type="submit"
               disabled={!canStart}
-              className="w-full min-h-[56px] inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl bg-emerald-600 border-b-4 border-emerald-800 text-white font-display text-lg font-extrabold hover:bg-emerald-700 disabled:opacity-45 disabled:cursor-not-allowed active:translate-y-0.5 transition-all cursor-pointer"
+              className="w-full min-h-[56px] inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white font-display text-xl font-extrabold hover:bg-emerald-600 disabled:opacity-45 disabled:cursor-not-allowed active:translate-y-0.5 transition-all cursor-pointer"
             >
-              <Play className="w-5 h-5 fill-current" />
-              {saving ? 'Saving…' : `Start ${formatGameModeLabel(gameMode)}!`}
+              <Play className="w-6 h-6 fill-current" />
+              {saving ? '…' : 'លេង!'}
             </button>
           </div>
         </form>

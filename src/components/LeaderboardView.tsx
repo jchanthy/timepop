@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Clock, Cloud, Crown, Flame, Gamepad2, Medal, Trophy } from 'lucide-react';
+import { Clock, Cloud, Crown, Flame, Gamepad2, Medal, Star, Trophy } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getWeekResetCountdown } from '../lib/mathData';
 import { TROPHY_CUP_IMAGE } from '../lib/rewardsCatalog';
@@ -40,7 +40,6 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
         });
     }
 
-    // All-Time: deduplicate by profileId keeping highest totalPoints snapshot
     const byProfile = new Map<string, WeeklyLeaderboardEntry>();
     for (const entry of leaderboardEntries) {
       const existing = byProfile.get(entry.profileId);
@@ -56,127 +55,107 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
 
   const myRankIndex = rankedEntries.findIndex((e) => e.profileId === activeProfile.profileId);
   const myRank = myRankIndex >= 0 ? myRankIndex + 1 : null;
-  const pointsToNextRank = useMemo(() => {
-    if (myRankIndex <= 0) return 0;
-    const above = rankedEntries[myRankIndex - 1];
-    const mine = rankedEntries[myRankIndex];
-    if (!above || !mine) return 0;
-    const diff =
-      scope === 'week'
-        ? above.weeklyPoints - mine.weeklyPoints
-        : above.totalPoints - mine.totalPoints;
-    return Math.max(1, diff + 1);
-  }, [myRankIndex, rankedEntries, scope]);
-
   const topThree = rankedEntries.slice(0, 3);
 
   return (
-    <div className="space-y-7">
-      {/* Header Row */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div>
+    <div className="space-y-6">
+      {/* Compact Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <h1
-            className="font-display text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight"
+            className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight"
             style={{ textWrap: 'balance' }}
           >
-            Classroom Leaderboard
+            អ្នកលេងកំពូល
           </h1>
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-slate-600 mt-1.5 tabular-nums">
-            <span>Week {currentWeekKey}</span>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1 font-medium text-slate-800">
-              <Clock className="w-3.5 h-3.5 text-slate-500" />
-              Weekly reset in {countdown.label}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>{user ? 'Live shared cloud board' : 'Local device preview'}</span>
-          </div>
+          <span className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-700 tabular-nums">
+            <Clock className="w-4 h-4 text-amber-500" />
+            {countdown.label}
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center p-1 rounded-xl bg-slate-200/75 border border-slate-200">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center p-1 rounded-2xl bg-amber-100/80 border border-amber-200">
             <button
               type="button"
               onClick={() => setScope('week')}
-              className={`min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`min-h-[38px] px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
                 scope === 'week'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-amber-800 shadow-xs'
+                  : 'text-amber-900/70 hover:text-slate-900'
               }`}
             >
-              This Week
+              សប្តាហ៍នេះ
             </button>
             <button
               type="button"
               onClick={() => setScope('all_time')}
-              className={`min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`min-h-[38px] px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
                 scope === 'all_time'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-amber-800 shadow-xs'
+                  : 'text-amber-900/70 hover:text-slate-900'
               }`}
             >
-              All-Time Hall
+              សរុប
             </button>
           </div>
 
           <button
             type="button"
             onClick={onPlayGames}
-            className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 border-b-4 border-blue-800 text-white text-sm font-bold hover:bg-blue-700 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white font-display text-sm font-extrabold hover:bg-emerald-600 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
           >
             <Gamepad2 className="w-4 h-4" />
-            Earn Points
+            លេង
           </button>
         </div>
       </div>
 
-      {/* Cloud Join Banner for Guest Players */}
+      {/* Compact Cloud Join Bar for Guest Players */}
       {!user && (
-        <div className="bg-white border border-blue-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="font-display text-base font-bold text-slate-900">
-              Compete on the Shared Cloud Leaderboard
-            </h2>
-            <p className="text-sm text-slate-600">
-              Sign in once with Google to publish {activeProfile.displayName}’s weekly points, compete with other students across devices, and claim Top-3 weekly trophies.
-            </p>
+        <div className="bg-white border-2 border-sky-200 rounded-3xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+              <Cloud className="w-5 h-5" />
+            </div>
+            <div className="font-display text-base font-extrabold text-slate-900">
+              ចូលរួមតារាងពិន្ទុ
+            </div>
           </div>
           <button
             type="button"
             onClick={() => signInCloud()}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 text-white font-display text-sm font-extrabold hover:bg-sky-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Cloud className="w-4 h-4" />
-            Sign in with Google
+            ចូលគណនី
           </button>
         </div>
       )}
 
-      {/* Top 3 Weekly Podium */}
+      {/* Top 3 Podium + Weekly Trophy Cup */}
       {topThree.length > 0 && (
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          {/* Podium Showcase */}
-          <div className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="font-display text-lg font-bold text-slate-900">
-                {scope === 'week' ? 'Weekly Top Achievers Podium' : 'All-Time Top Champions'}
+          <div className="lg:col-span-8 bg-white border-2 border-amber-200 rounded-3xl p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-display text-xl font-extrabold text-slate-900">
+                កំពូលទាំង 3
               </h2>
               {myRank && (
-                <span className="text-xs font-mono font-semibold text-blue-700 tabular-nums">
-                  Your Rank: #{myRank}
-                  {pointsToNextRank > 0 ? ` · ${pointsToNextRank} pts to #${myRank - 1}` : ' · Leading!'}
+                <span className="font-mono text-sm font-extrabold text-sky-600 tabular-nums">
+                  អ្នក៖ #{myRank}
                 </span>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end">
               {[0, 1, 2].map((orderIdx) => {
                 const entry = topThree[orderIdx];
                 if (!entry) {
                   return (
                     <div
                       key={`empty_${orderIdx}`}
-                      className={`rounded-2xl border border-dashed border-slate-200 p-4 sm:p-5 text-center text-xs text-slate-400 ${
+                      className={`rounded-2xl border-2 border-dashed border-sky-100 p-5 text-center font-mono text-sm font-bold text-slate-400 ${
                         orderIdx === 0
                           ? 'sm:order-2'
                           : orderIdx === 1
@@ -184,7 +163,7 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
                             : 'sm:order-3'
                       }`}
                     >
-                      #{orderIdx + 1} spot open — play a game to claim it!
+                      #{orderIdx + 1}
                     </div>
                   );
                 }
@@ -197,39 +176,34 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
                 return (
                   <div
                     key={entry.entryId}
-                    className={`rounded-2xl border p-4 sm:p-5 text-center flex flex-col items-center transition-colors ${
+                    className={`rounded-3xl border-2 p-4 sm:p-5 text-center flex flex-col items-center ${
                       isFirst
-                        ? 'bg-amber-50/70 border-amber-300 sm:order-2 sm:py-7'
+                        ? 'bg-amber-50 border-amber-300 sm:order-2 sm:py-7'
                         : rank === 2
-                          ? 'bg-slate-50/80 border-slate-200 sm:order-1'
-                          : 'bg-slate-50/60 border-slate-200 sm:order-3'
-                    } ${isMe ? 'ring-2 ring-blue-600 ring-offset-2' : ''}`}
+                          ? 'bg-sky-50/70 border-sky-200 sm:order-1'
+                          : 'bg-rose-50/60 border-rose-200 sm:order-3'
+                    } ${isMe ? 'ring-2 ring-sky-500 ring-offset-2' : ''}`}
                   >
-                    <div className="flex items-center gap-1 text-xs font-bold mb-3">
+                    <div className="flex items-center gap-1 text-sm font-extrabold mb-2.5">
                       {isFirst ? (
-                        <Crown className="w-4 h-4 text-amber-600" />
+                        <Crown className="w-5 h-5 text-amber-500 fill-amber-400" />
                       ) : (
-                        <Medal className="w-4 h-4 text-slate-500" />
+                        <Medal className="w-4 h-4 text-sky-500" />
                       )}
-                      <span className={isFirst ? 'text-amber-800' : 'text-slate-600'}>
-                        Rank #{rank}
+                      <span className={isFirst ? 'text-amber-700' : 'text-slate-700'}>
+                        #{rank}
                       </span>
                     </div>
 
                     <AvatarBadge avatarId={entry.avatarId} size={isFirst ? 'lg' : 'md'} />
 
-                    <div className="font-display text-lg font-bold text-slate-900 mt-3 truncate max-w-full">
+                    <div className="font-display text-lg font-extrabold text-slate-900 mt-3 truncate max-w-full">
                       {entry.displayName}
-                      {isMe && <span className="text-blue-600 text-xs ml-1">(You)</span>}
                     </div>
 
-                    <div className="font-mono text-2xl font-extrabold text-blue-700 mt-1 tabular-nums">
+                    <div className="inline-flex items-center gap-1 font-mono text-2xl font-extrabold text-sky-600 mt-1 tabular-nums">
+                      <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
                       {pts}
-                      <span className="text-xs font-medium text-slate-500 ml-1">pts</span>
-                    </div>
-
-                    <div className="text-xs text-slate-500 mt-1 tabular-nums">
-                      {entry.masteredCount}/72 mastered · {entry.bestStreak} streak
                     </div>
                   </div>
                 );
@@ -237,80 +211,82 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
             </div>
           </div>
 
-          {/* Weekly Champion Cup Card */}
-          <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between text-center">
+          {/* Weekly Trophy Cup Image Card */}
+          <aside className="lg:col-span-4 bg-white border-2 border-amber-200 rounded-3xl p-5 flex flex-col justify-between text-center">
             <div>
-              <div className="w-28 h-28 mx-auto rounded-2xl overflow-hidden border border-amber-200 bg-amber-50 flex items-center justify-center mb-4">
+              <div className="w-32 h-32 mx-auto rounded-3xl overflow-hidden border-2 border-amber-300 bg-amber-50 flex items-center justify-center mb-3">
                 {!trophyImgError ? (
                   <img
                     src={TROPHY_CUP_IMAGE}
-                    alt="Weekly Champion Golden Trophy Cup"
+                    alt="Weekly Champion Trophy Cup"
                     referrerPolicy="no-referrer"
                     onError={() => setTrophyImgError(true)}
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <Trophy className="w-12 h-12 text-amber-600" />
+                  <Trophy className="w-14 h-14 text-amber-500" />
                 )}
               </div>
-              <h3 className="font-display text-xl font-bold text-slate-900">
-                Weekly Champion Rewards
+              <h3 className="font-display text-xl font-extrabold text-slate-900">
+                ពានសប្តាហ៍
               </h3>
-              <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
-                Finish in the Top 3 or pass 250, 750, or 1,500 weekly points to unlock permanent weekly trophies and Honor mascot avatars.
-              </p>
             </div>
 
-            <div className="mt-5 pt-4 border-t border-slate-100 text-xs text-slate-600 space-y-1.5 text-left tabular-nums">
-              <div className="flex justify-between">
-                <span>Weekly Rising Star</span>
-                <span className="font-mono font-semibold text-slate-900">250 pts</span>
+            <div className="mt-4 pt-3 border-t border-amber-100 text-sm font-bold text-slate-700 space-y-2 tabular-nums">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5">
+                  <Star className="w-4 h-4 text-sky-500 fill-sky-400" />
+                  ផ្កាយថ្មី
+                </span>
+                <span className="font-mono text-sky-700">250</span>
               </div>
-              <div className="flex justify-between">
-                <span>Weekly High Achiever</span>
-                <span className="font-mono font-semibold text-slate-900">750 pts</span>
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5">
+                  <Star className="w-4 h-4 text-emerald-500 fill-emerald-400" />
+                  អ្នកពូកែ
+                </span>
+                <span className="font-mono text-emerald-700">750</span>
               </div>
-              <div className="flex justify-between">
-                <span>Weekly #1 Champion Cup</span>
-                <span className="font-mono font-semibold text-amber-700">#1 (200+ pts)</span>
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5">
+                  <Crown className="w-4 h-4 text-amber-500 fill-amber-400" />
+                  ជើងឯក #1
+                </span>
+                <span className="font-mono text-amber-700">200+</span>
               </div>
             </div>
           </aside>
         </section>
       )}
 
-      {/* Full Ranked Table */}
-      <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold text-slate-900">
-            {scope === 'week' ? `Week ${currentWeekKey} Standings` : 'All-Time Standings'}
+      {/* Ranked List */}
+      <section className="bg-white border-2 border-sky-100 rounded-3xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-sky-100 flex items-center justify-between">
+          <h2 className="font-display text-lg font-extrabold text-slate-900">
+            អ្នកលេងទាំងអស់
           </h2>
-          <span className="text-xs font-mono text-slate-500 tabular-nums">
-            {isSyncing ? 'Syncing…' : `${rankedEntries.length} student${rankedEntries.length === 1 ? '' : 's'}`}
+          <span className="text-xs font-mono font-bold text-slate-500 tabular-nums">
+            {isSyncing ? '…' : rankedEntries.length}
           </span>
         </div>
 
         {rankedEntries.length === 0 ? (
-          <div className="p-10 text-center space-y-3">
-            <Trophy className="w-8 h-8 text-amber-500 mx-auto" />
-            <div className="font-display text-lg font-bold text-slate-900">
-              Be the first on this week’s leaderboard!
+          <div className="p-8 text-center space-y-3">
+            <Trophy className="w-10 h-10 text-amber-400 mx-auto" />
+            <div className="font-display text-lg font-extrabold text-slate-900">
+              លេងដើម្បីចូលរួម!
             </div>
-            <p className="text-sm text-slate-600">
-              Flip flashcards or complete a quick game to post your score for {currentWeekKey}.
-            </p>
             <button
               type="button"
               onClick={onPlayGames}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors cursor-pointer"
+              className="min-h-[48px] px-6 py-2.5 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white font-display text-base font-extrabold hover:bg-emerald-600 transition-colors cursor-pointer"
             >
-              Start Playing
+              លេង
             </button>
           </div>
         ) : (
           <>
-            {/* Mobile Stacked Kid-Friendly Standings */}
-            <div className="md:hidden divide-y divide-slate-100">
+            <div className="md:hidden divide-y divide-sky-50">
               {rankedEntries.map((entry, idx) => {
                 const rank = idx + 1;
                 const isMe = entry.profileId === activeProfile.profileId;
@@ -319,70 +295,55 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
                   <div
                     key={entry.entryId}
                     className={`p-4 flex items-center justify-between gap-3 ${
-                      isMe ? 'bg-blue-50/70' : ''
+                      isMe ? 'bg-sky-50' : ''
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
                         className={`w-8 text-center font-mono text-sm font-extrabold tabular-nums shrink-0 ${
-                          rank === 1
-                            ? 'text-amber-600'
-                            : rank <= 3
-                              ? 'text-slate-800'
-                              : 'text-slate-500'
+                          rank === 1 ? 'text-amber-600' : 'text-slate-500'
                         }`}
                       >
                         #{rank}
                       </span>
                       <AvatarBadge avatarId={entry.avatarId} size="sm" />
                       <div className="min-w-0">
-                        <div className="font-display font-bold text-base text-slate-900 truncate">
+                        <div className="font-display font-extrabold text-base text-slate-900 truncate">
                           {entry.displayName}
-                          {isMe && (
-                            <span className="ml-1 text-xs font-semibold text-blue-700">(You)</span>
-                          )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 tabular-nums mt-0.5">
-                          <span>{entry.masteredCount}/72 mastered</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-0.5 text-amber-700 font-semibold">
-                            <Flame className="w-3 h-3" />
+                        <div className="flex items-center gap-2.5 text-xs font-bold text-slate-500 tabular-nums mt-0.5">
+                          <span className="inline-flex items-center gap-0.5 text-emerald-700">
+                            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                            {entry.masteredCount}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 text-orange-600">
+                            <Flame className="w-3.5 h-3.5" />
                             {entry.bestStreak}
                           </span>
-                          <span aria-hidden="true">·</span>
-                          <span>{entry.accuracyPct}% acc</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
-                      <div className="font-mono text-lg font-extrabold text-blue-700 tabular-nums">
-                        {pts}
-                      </div>
-                      <div className="text-[11px] font-medium text-slate-500">pts</div>
+                    <div className="font-mono text-lg font-extrabold text-sky-600 tabular-nums shrink-0">
+                      {pts}
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            {/* Desktop Full Ranked Table */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
-                    <th className="py-3 px-5 w-16">Rank</th>
-                    <th className="py-3 px-4">Student</th>
-                    <th className="py-3 px-4 text-right">
-                      {scope === 'week' ? 'Weekly Pts' : 'Total Pts'}
-                    </th>
-                    <th className="py-3 px-4 text-right">Mastered</th>
-                    <th className="py-3 px-4 text-right">Accuracy</th>
-                    <th className="py-3 px-4 text-right">Best Streak</th>
-                    <th className="py-3 px-5 text-right">Badges</th>
+                  <tr className="bg-sky-50/70 border-b border-sky-100 text-xs font-bold text-slate-500">
+                    <th className="py-3 px-5 w-16">#</th>
+                    <th className="py-3 px-4">ឈ្មោះ</th>
+                    <th className="py-3 px-4 text-right">ពិន្ទុ</th>
+                    <th className="py-3 px-4 text-right">ផ្កាយ</th>
+                    <th className="py-3 px-5 text-right">ជាប់គ្នា</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-sky-50">
                   {rankedEntries.map((entry, idx) => {
                     const rank = idx + 1;
                     const isMe = entry.profileId === activeProfile.profileId;
@@ -390,46 +351,30 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
                     return (
                       <tr
                         key={entry.entryId}
-                        className={isMe ? 'bg-blue-50/70' : 'hover:bg-slate-50/70'}
+                        className={isMe ? 'bg-sky-50/80' : 'hover:bg-sky-50/40'}
                       >
-                        <td className="py-3.5 px-5 font-mono font-bold text-slate-700 tabular-nums">
+                        <td className="py-3.5 px-5 font-mono font-extrabold text-slate-600 tabular-nums">
                           #{rank}
                         </td>
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
                             <AvatarBadge avatarId={entry.avatarId} size="sm" />
-                            <div className="min-w-0">
-                              <div className="font-semibold text-slate-900 truncate">
-                                {entry.displayName}
-                                {isMe && (
-                                  <span className="ml-1.5 text-xs font-semibold text-blue-700">
-                                    (You)
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-xs text-slate-500 tabular-nums">
-                                {entry.gamesPlayed} games played
-                              </div>
-                            </div>
+                            <span className="font-display font-extrabold text-base text-slate-900 truncate">
+                              {entry.displayName}
+                            </span>
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono font-bold text-blue-700 tabular-nums">
+                        <td className="py-3.5 px-4 text-right font-mono font-extrabold text-sky-600 tabular-nums">
                           {pts}
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono text-slate-800 tabular-nums">
+                        <td className="py-3.5 px-4 text-right font-mono font-bold text-emerald-700 tabular-nums">
                           {entry.masteredCount}/72
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono text-slate-700 tabular-nums">
-                          {entry.accuracyPct}%
-                        </td>
-                        <td className="py-3.5 px-4 text-right font-mono text-amber-700 font-semibold tabular-nums">
+                        <td className="py-3.5 px-5 text-right font-mono text-orange-600 font-extrabold tabular-nums">
                           <span className="inline-flex items-center gap-1">
-                            <Flame className="w-3.5 h-3.5" />
+                            <Flame className="w-4 h-4 fill-amber-400" />
                             {entry.bestStreak}
                           </span>
-                        </td>
-                        <td className="py-3.5 px-5 text-right font-mono text-slate-700 tabular-nums">
-                          {entry.badgeCount}
                         </td>
                       </tr>
                     );

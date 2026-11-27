@@ -196,28 +196,28 @@ export function getWeekResetCountdown(now: Date = new Date()): {
     days,
     hours,
     minutes,
-    label: `${days}d ${hours}h ${minutes}m`,
+    label: `${days}ថ្ងៃ ${hours}ម៉ោង`,
   };
 }
 
 export function formatTableScopeLabel(scope: TableScope): string {
-  if (scope === 'all') return 'All Tables (2×–9×)';
-  if (scope === 'easy') return 'Warm-Up (2×–5×)';
-  if (scope === 'tricky') return 'Tricky (6×–9×)';
-  if (scope === 'weak') return 'Focus Weak Facts';
-  return `${scope}× Table`;
+  if (scope === 'all') return 'ទាំងអស់ (2×–9×)';
+  if (scope === 'easy') return 'ងាយ (2×–5×)';
+  if (scope === 'tricky') return 'ពិបាក (6×–9×)';
+  if (scope === 'weak') return 'រៀនឡើងវិញ';
+  return `មេគុណ ${scope}×`;
 }
 
 export function formatGameModeLabel(mode: string): string {
   switch (mode) {
     case 'flashcards':
-      return 'Study Cards';
+      return 'ប័ណ្ណរៀន';
     case 'speed_quiz':
-      return 'Speed Quiz';
+      return 'ឆ្លើយរហ័ស';
     case 'memory_match':
-      return 'Memory Match';
+      return 'ផ្គូផ្គងប័ណ្ណ';
     case 'streak_challenge':
-      return 'Streak Challenge';
+      return 'ឆ្លើយជាប់គ្នា';
     default:
       return mode;
   }

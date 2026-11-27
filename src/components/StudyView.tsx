@@ -10,6 +10,8 @@ import {
   Layers,
   RotateCw,
   Shuffle,
+  Star,
+  Trophy,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
@@ -34,6 +36,76 @@ interface StudyViewProps {
   initialFactKey?: string | null;
   onLaunchGame: (scope: TableScope) => void;
 }
+
+const TABLE_THEME: Record<
+  number,
+  { chip: string; bar: string; accent: string; dotA: string; dotB: string; border: string }
+> = {
+  2: {
+    chip: 'bg-sky-500 border-sky-700 text-white',
+    bar: 'bg-sky-500',
+    accent: 'text-sky-600',
+    dotA: 'bg-sky-500',
+    dotB: 'bg-amber-400',
+    border: 'border-sky-200 border-b-sky-300',
+  },
+  3: {
+    chip: 'bg-emerald-500 border-emerald-700 text-white',
+    bar: 'bg-emerald-500',
+    accent: 'text-emerald-600',
+    dotA: 'bg-emerald-500',
+    dotB: 'bg-amber-400',
+    border: 'border-emerald-200 border-b-emerald-300',
+  },
+  4: {
+    chip: 'bg-amber-400 border-amber-600 text-slate-950',
+    bar: 'bg-amber-400',
+    accent: 'text-amber-600',
+    dotA: 'bg-amber-400',
+    dotB: 'bg-sky-500',
+    border: 'border-amber-200 border-b-amber-300',
+  },
+  5: {
+    chip: 'bg-orange-500 border-orange-700 text-white',
+    bar: 'bg-orange-500',
+    accent: 'text-orange-600',
+    dotA: 'bg-orange-500',
+    dotB: 'bg-sky-400',
+    border: 'border-orange-200 border-b-orange-300',
+  },
+  6: {
+    chip: 'bg-rose-500 border-rose-700 text-white',
+    bar: 'bg-rose-500',
+    accent: 'text-rose-600',
+    dotA: 'bg-rose-500',
+    dotB: 'bg-amber-400',
+    border: 'border-rose-200 border-b-rose-300',
+  },
+  7: {
+    chip: 'bg-violet-500 border-violet-700 text-white',
+    bar: 'bg-violet-500',
+    accent: 'text-violet-600',
+    dotA: 'bg-violet-500',
+    dotB: 'bg-amber-400',
+    border: 'border-violet-200 border-b-violet-300',
+  },
+  8: {
+    chip: 'bg-teal-500 border-teal-700 text-white',
+    bar: 'bg-teal-500',
+    accent: 'text-teal-600',
+    dotA: 'bg-teal-500',
+    dotB: 'bg-rose-400',
+    border: 'border-teal-200 border-b-teal-300',
+  },
+  9: {
+    chip: 'bg-indigo-500 border-indigo-700 text-white',
+    bar: 'bg-indigo-500',
+    accent: 'text-indigo-600',
+    dotA: 'bg-indigo-500',
+    dotB: 'bg-amber-400',
+    border: 'border-indigo-200 border-b-indigo-300',
+  },
+};
 
 export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: StudyViewProps) {
   const { activeProfile, recordFlashcardAttempt } = useApp();
@@ -71,12 +143,14 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
       setDeck(nextDeck);
       setCardIndex(0);
       setIsFlipped(false);
+      playCardFlip();
     },
     [activeProfile.factMastery]
   );
 
   const currentCard = deck[cardIndex] ?? deck[0] ?? ALL_FACTS[0];
   const currentMastery = getFactMastery(activeProfile.factMastery, currentCard.key);
+  const cardTheme = TABLE_THEME[currentCard.a] ?? TABLE_THEME[2];
 
   const handleFlip = useCallback(() => {
     playCardFlip();
@@ -115,7 +189,6 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
       }
       await recordFlashcardAttempt(currentCard.key, known);
 
-      // If still practicing, re-queue 3 cards later so kid sees it again soon
       if (!known && deck.length > 2) {
         setDeck((prev) => {
           const copy = [...prev];
@@ -131,7 +204,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
     [cardIndex, currentCard, deck.length, recordFlashcardAttempt, sessionKnownCount]
   );
 
-  // Keyboard shortcuts for crisp classroom study
+  // Keyboard shortcuts
   useEffect(() => {
     if (viewMode !== 'cards') return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -160,102 +233,103 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
     [activeProfile.factMastery]
   );
 
-  const masteryStatusText =
-    currentMastery.l === 2
-      ? 'Mastered'
-      : currentMastery.l === 1
-        ? 'Learning'
-        : 'New Fact';
-
   const skipCountSequence = useMemo(() => {
-    return Array.from({ length: currentCard.b }, (_, i) => (i + 1) * currentCard.a).join(' → ');
+    return Array.from({ length: currentCard.b }, (_, i) => (i + 1) * currentCard.a).join(' · ');
   }, [currentCard]);
 
   return (
-    <div className="space-y-6">
-      {/* Workspace Header Row */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div>
-          <h1
-            className="font-display text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight"
-            style={{ textWrap: 'balance' }}
-          >
-            Multiplication Study Cards
-          </h1>
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-slate-600 mt-1.5 tabular-nums">
-            <span>Tables 2×1 = 2 to 9×9 = 81</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-medium text-slate-900">
-              {activeProfile.masteredCount}/72 mastered
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>{activeProfile.weeklyPoints} pts this week</span>
+    <div className="space-y-5">
+      {/* Compact Icon-First Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <h1
+              className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight"
+              style={{ textWrap: 'balance' }}
+            >
+              រៀនមេគុណ
+            </h1>
+            <div className="flex items-center gap-3 text-sm font-bold text-slate-600 tabular-nums">
+              <span className="inline-flex items-center gap-1 text-amber-600">
+                <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+                {activeProfile.masteredCount}/72
+              </span>
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <span className="inline-flex items-center gap-1 text-sky-600">
+                <Trophy className="w-4 h-4" />
+                {activeProfile.weeklyPoints}
+              </span>
+            </div>
+          </div>
+
+          {/* Playful Controls */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center p-1 rounded-2xl bg-sky-100/80 border border-sky-200">
+              <button
+                type="button"
+                onClick={() => setViewMode('cards')}
+                className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                  viewMode === 'cards'
+                    ? 'bg-white text-sky-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Layers className="w-4 h-4" />
+                ប័ណ្ណ
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('wall')}
+                className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                  viewMode === 'wall'
+                    ? 'bg-white text-sky-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Grid2x2 className="w-4 h-4" />
+                តារាង
+              </button>
+            </div>
+
+            <SoundControlsPopover />
+
+            <button
+              type="button"
+              onClick={() => onLaunchGame(tableScope)}
+              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white text-sm font-display font-extrabold hover:bg-emerald-600 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
+            >
+              <Gamepad2 className="w-4 h-4" />
+              លេង
+            </button>
           </div>
         </div>
 
-        {/* Workspace Controls */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center p-1 rounded-xl bg-slate-200/75 border border-slate-200">
-            <button
-              type="button"
-              onClick={() => setViewMode('cards')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                viewMode === 'cards'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              Flashcards
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('wall')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                viewMode === 'wall'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Grid2x2 className="w-3.5 h-3.5" />
-              2×1–9×9 Wall
-            </button>
-          </div>
-
-          <SoundControlsPopover />
-
-          <button
-            type="button"
-            onClick={() => onLaunchGame(tableScope)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 border-b-4 border-blue-800 text-white text-sm font-semibold hover:bg-blue-700 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
-          >
-            <Gamepad2 className="w-4 h-4" />
-            Play Game
-          </button>
-        </div>
-      </div>
-
-      {viewMode === 'cards' ? (
-        <>
-          {/* Segmented Table Selector Strip */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {(
-              [
-                { id: 'all', label: 'All (2×–9×)' },
-                ...TABLES.map((t) => ({ id: String(t) as TableScope, label: `${t}×` })),
-                { id: 'weak', label: 'Practice' },
-              ] as { id: TableScope; label: string }[]
-            ).map((item) => {
+        {viewMode === 'cards' ? (
+          <>
+            {/* Rainbow Crayon Table Selector Strip */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {(
+                [
+                  { id: 'all', label: 'ទាំងអស់' },
+                  ...TABLES.map((t) => ({ id: String(t) as TableScope, label: `${t}×` })),
+                  { id: 'weak', label: 'រៀនឡើងវិញ' },
+                ] as { id: TableScope; label: string }[]
+              ).map((item) => {
               const active = tableScope === item.id;
+              const num = Number(item.id);
+              const activeChip =
+                Number.isInteger(num) && TABLE_THEME[num]
+                  ? `${TABLE_THEME[num].chip} border-b-4`
+                  : 'bg-sky-600 border-sky-800 border-b-4 text-white';
+
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => handleSelectScope(item.id)}
-                  className={`min-h-[44px] min-w-[48px] px-4 py-2 rounded-xl text-sm sm:text-base font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer border ${
+                  className={`min-h-[44px] min-w-[48px] px-4 py-2 rounded-2xl text-sm sm:text-base font-display font-extrabold transition-all whitespace-nowrap shrink-0 cursor-pointer border-2 ${
                     active
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                      ? activeChip
+                      : 'bg-white text-slate-700 border-sky-100 hover:border-sky-300 hover:bg-sky-50'
                   }`}
                 >
                   {item.label}
@@ -264,48 +338,43 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
             })}
           </div>
 
-          {/* Two-Zone Study Stage (65% Flashcard Stage / 35% Table Progress Deck) */}
+          {/* Two-Zone Study Stage */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Zone: Tactile 3D Flashcard Stage */}
             <div className="lg:col-span-8 space-y-4">
-              {/* Stage Utility Row */}
-              <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+              {/* Minimal Utility Row */}
+              <div className="flex items-center justify-between gap-3 text-xs font-bold text-slate-600">
                 <div className="flex items-center gap-2 font-mono tabular-nums">
-                  <span className="font-semibold text-slate-900">
-                    Card {cardIndex + 1} / {deck.length}
+                  <span className="text-slate-900">
+                    {cardIndex + 1} / {deck.length}
                   </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{currentCard.a}× Table</span>
-                  <span aria-hidden="true">·</span>
-                  <span
-                    className={`font-sans font-semibold ${
-                      currentMastery.l === 2
-                        ? 'text-emerald-700'
-                        : currentMastery.l === 1
-                          ? 'text-amber-700'
-                          : 'text-slate-500'
-                    }`}
-                  >
-                    {masteryStatusText}
-                  </span>
+                  {currentMastery.l === 2 && (
+                    <Star className="w-4 h-4 fill-amber-400 text-amber-500" aria-label="Mastered" />
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setShowArrayHelper((v) => !v)}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
+                    aria-label={showArrayHelper ? 'លាក់គ្រាប់' : 'បង្ហាញគ្រាប់'}
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-white border-2 border-sky-100 text-slate-700 font-bold hover:bg-sky-50 transition-colors cursor-pointer"
                   >
-                    {showArrayHelper ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                    Dots
+                    {showArrayHelper ? (
+                      <Eye className="w-4 h-4 text-sky-600" />
+                    ) : (
+                      <EyeOff className="w-4 h-4 text-slate-400" />
+                    )}
+                    គ្រាប់
                   </button>
                   <button
                     type="button"
                     onClick={handleShuffle}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
+                    aria-label="លាយប័ណ្ណ"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-white border-2 border-sky-100 text-slate-700 font-bold hover:bg-sky-50 transition-colors cursor-pointer"
                   >
-                    <Shuffle className="w-4 h-4" />
-                    Mix
+                    <Shuffle className="w-4 h-4 text-violet-600" />
+                    លាយ
                   </button>
                 </div>
               </div>
@@ -321,108 +390,107 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                   }}
                   aria-label={
                     isFlipped
-                      ? `${currentCard.a} times ${currentCard.b} equals ${currentCard.product}. Click to flip back.`
-                      : `${currentCard.a} times ${currentCard.b}. Click to reveal answer.`
+                      ? `${currentCard.a} times ${currentCard.b} equals ${currentCard.product}`
+                      : `${currentCard.a} times ${currentCard.b}`
                   }
-                  className={`relative w-full min-h-[300px] sm:min-h-[385px] transition-transform duration-300 preserve-3d cursor-pointer select-none ${
+                  className={`relative w-full min-h-[300px] sm:min-h-[370px] transition-transform duration-300 preserve-3d cursor-pointer select-none ${
                     isFlipped ? 'rotate-y-180' : ''
                   }`}
                 >
                   {/* FRONT FACE */}
-                  <div className="absolute inset-0 backface-hidden classroom-grid-bg rounded-3xl border-2 border-slate-200 border-b-[6px] border-b-slate-300 p-5 sm:p-8 flex flex-col justify-between shadow-xs">
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span className="font-medium">Question</span>
-                      <span className="hidden sm:inline">Click card or press Space to flip</span>
-                      <span className="sm:hidden">Tap card to flip</span>
+                  <div
+                    className={`absolute inset-0 backface-hidden classroom-grid-bg rounded-3xl border-2 border-b-[6px] ${cardTheme.border} p-5 sm:p-8 flex flex-col justify-between shadow-sm`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className={`font-display text-sm font-extrabold ${cardTheme.accent}`}>
+                        {currentCard.a}×
+                      </span>
+                      <RotateCw className="w-4 h-4 text-slate-400" />
                     </div>
 
-                    <div className="flex flex-col items-center justify-center my-auto py-2 sm:py-4">
-                      <div className="font-display text-5xl sm:text-7xl md:text-8xl font-extrabold text-slate-900 tracking-tight tabular-nums">
-                        {currentCard.a} <span className="text-blue-600">×</span> {currentCard.b}
+                    <div className="flex flex-col items-center justify-center my-auto py-2">
+                      <div className="font-display text-6xl sm:text-7xl md:text-8xl font-extrabold text-slate-900 tracking-tight tabular-nums">
+                        {currentCard.a} <span className={cardTheme.accent}>×</span> {currentCard.b}
                         <span className="text-slate-300 ml-2.5 sm:ml-3">= ?</span>
                       </div>
 
                       {showArrayHelper && (
-                        <div className="mt-4 sm:mt-6 flex flex-col items-center gap-1.5 sm:gap-2">
+                        <div className="mt-5 sm:mt-6 flex flex-col items-center">
                           <div
                             className="grid gap-1 sm:gap-1.5"
                             style={{
                               gridTemplateColumns: `repeat(${currentCard.b}, minmax(0, 1fr))`,
                             }}
-                            aria-label={`${currentCard.a} rows of ${currentCard.b} blocks`}
+                            aria-label={`${currentCard.a} rows of ${currentCard.b} dots`}
                           >
                             {Array.from({ length: currentCard.a * currentCard.b }).map((_, idx) => {
                               const row = Math.floor(idx / currentCard.b);
                               return (
                                 <span
                                   key={idx}
-                                  className={`w-2.5 h-2.5 sm:w-4 sm:h-4 rounded-[3px] sm:rounded-[4px] ${
-                                    row % 2 === 0 ? 'bg-blue-500' : 'bg-amber-400'
+                                  className={`w-2.5 h-2.5 sm:w-4 sm:h-4 rounded-full ${
+                                    row % 2 === 0 ? cardTheme.dotA : cardTheme.dotB
                                   }`}
                                 />
                               );
                             })}
                           </div>
-                          <p className="text-xs text-slate-500 font-medium">
-                            {currentCard.a} rows of {currentCard.b}
-                          </p>
                         </div>
                       )}
                     </div>
 
                     <div className="flex items-center justify-center">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600">
+                      <span className="inline-flex items-center gap-1.5 text-sm font-bold text-sky-600">
                         <RotateCw className="w-4 h-4" />
-                        Tap to see answer
+                        ចុចមើល
                       </span>
                     </div>
                   </div>
 
                   {/* BACK FACE */}
-                  <div className="absolute inset-0 backface-hidden rotate-y-180 bg-white rounded-3xl border-2 border-blue-200 border-b-[6px] border-b-blue-400 p-5 sm:p-8 flex flex-col justify-between shadow-xs">
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span className="font-semibold text-blue-700">Answer</span>
-                      <span>Tap a button below</span>
+                  <div className="absolute inset-0 backface-hidden rotate-y-180 bg-white rounded-3xl border-2 border-emerald-300 border-b-[6px] border-b-emerald-400 p-5 sm:p-8 flex flex-col justify-between shadow-sm">
+                    <div className="flex items-center justify-between">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                      <Star className="w-5 h-5 fill-amber-400 text-amber-500" />
                     </div>
 
                     <div className="flex flex-col items-center justify-center my-auto py-3 text-center">
-                      <div className="font-display text-5xl sm:text-7xl font-extrabold text-slate-900 tracking-tight tabular-nums">
-                        {currentCard.a} <span className="text-slate-400">×</span> {currentCard.b}{' '}
-                        <span className="text-slate-400">=</span>{' '}
-                        <span className="text-blue-600">{currentCard.product}</span>
+                      <div className="font-display text-6xl sm:text-7xl md:text-8xl font-extrabold text-slate-900 tracking-tight tabular-nums">
+                        {currentCard.a} <span className="text-slate-300">×</span> {currentCard.b}{' '}
+                        <span className="text-slate-300">=</span>{' '}
+                        <span className="text-emerald-600">{currentCard.product}</span>
                       </div>
 
-                      <div className="mt-5 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-700 font-mono tabular-nums max-w-full overflow-x-auto">
-                        Count by {currentCard.a}s: {skipCountSequence}
+                      <div className="mt-5 px-4 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-900 font-mono font-bold tabular-nums max-w-full overflow-x-auto">
+                        {skipCountSequence}
                       </div>
                     </div>
 
-                    <div className="hidden sm:block text-center text-xs text-slate-500">
-                      Shortcuts: press <span className="font-mono font-semibold text-slate-700">1</span> for Practice Again ·{' '}
-                      <span className="font-mono font-semibold text-slate-700">2</span> for Got It!
-                    </div>
+                    <div className="h-4" aria-hidden="true" />
                   </div>
                 </div>
               </div>
 
-              {/* Thumb-Zone Action Controls Bar (primary actions first on mobile!) */}
+              {/* Thumb-Zone Action Controls Bar */}
               <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-1">
                 <div className="grid grid-cols-2 sm:flex items-center gap-2">
                   <button
                     type="button"
                     onClick={handlePrev}
-                    className="min-h-[48px] inline-flex items-center justify-center gap-1 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                    aria-label="ថយក្រោយ"
+                    className="min-h-[48px] inline-flex items-center justify-center gap-1 px-4 py-2.5 rounded-2xl bg-white border-2 border-sky-100 text-sm font-bold text-slate-700 hover:bg-sky-50 transition-colors cursor-pointer"
                   >
-                    <ChevronLeft className="w-4 h-4" />
-                    Prev
+                    <ChevronLeft className="w-5 h-5" />
+                    ថយ
                   </button>
                   <button
                     type="button"
                     onClick={handleNext}
-                    className="min-h-[48px] inline-flex items-center justify-center gap-1 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                    aria-label="បន្ទាប់"
+                    className="min-h-[48px] inline-flex items-center justify-center gap-1 px-4 py-2.5 rounded-2xl bg-white border-2 border-sky-100 text-sm font-bold text-slate-700 hover:bg-sky-50 transition-colors cursor-pointer"
                   >
-                    Next
-                    <ChevronRight className="w-4 h-4" />
+                    បន្ទាប់
+                    <ChevronRight className="w-5 h-5" />
                   </button>
                 </div>
 
@@ -431,38 +499,41 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                     <button
                       type="button"
                       onClick={() => handleMarkCard(false)}
-                      className="min-h-[56px] sm:min-h-[48px] px-3 sm:px-4 py-2.5 rounded-2xl sm:rounded-xl bg-rose-50 border border-rose-200 border-b-4 border-b-rose-300 text-rose-800 text-sm font-bold hover:bg-rose-100 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
+                      className="min-h-[56px] sm:min-h-[50px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-rose-500 border-b-4 border-rose-700 text-white font-display text-base font-extrabold hover:bg-rose-600 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
                     >
-                      Practice (+2)
+                      <RotateCw className="w-4 h-4" />
+                      ម្តងទៀត
                     </button>
                     <button
                       type="button"
                       onClick={() => handleMarkCard(true)}
-                      className="min-h-[56px] sm:min-h-[48px] inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-2xl sm:rounded-xl bg-emerald-600 border-b-4 border-emerald-800 text-white text-sm font-bold hover:bg-emerald-700 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
+                      className="min-h-[56px] sm:min-h-[50px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white font-display text-base font-extrabold hover:bg-emerald-600 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
                     >
-                      <CheckCircle2 className="w-4 h-4" />
-                      Got It! (+10)
+                      <CheckCircle2 className="w-5 h-5" />
+                      ចេះហើយ!
                     </button>
                   </div>
                 ) : (
                   <button
                     type="button"
                     onClick={handleFlip}
-                    className="w-full sm:w-auto min-h-[56px] sm:min-h-[48px] px-7 py-3 rounded-2xl sm:rounded-xl bg-slate-900 border-b-4 border-slate-950 text-white text-base sm:text-sm font-bold hover:bg-slate-800 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
+                    className="w-full sm:w-auto min-h-[56px] sm:min-h-[50px] inline-flex items-center justify-center gap-2 px-8 py-3 rounded-2xl bg-sky-500 border-b-4 border-sky-700 text-white font-display text-lg font-extrabold hover:bg-sky-600 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
                   >
-                    Show Answer
+                    <Eye className="w-5 h-5" />
+                    មើលចម្លើយ
                   </button>
                 )}
               </div>
             </div>
 
-            {/* Right Zone: Table Mastery Ladder */}
-            <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+            {/* Right Zone: Colorful Table Progress Bars */}
+            <aside className="lg:col-span-4 bg-white border-2 border-sky-100 rounded-3xl p-5 space-y-3.5">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-bold text-slate-900">
-                  Tables 2× to 9×
+                <h2 className="font-display text-lg font-extrabold text-slate-900">
+                  2× – 9×
                 </h2>
-                <span className="text-xs font-mono text-slate-500 tabular-nums">
+                <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-amber-600 tabular-nums">
+                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
                   {activeProfile.masteredCount}/72
                 </span>
               </div>
@@ -471,30 +542,32 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                 {tableStats.map((stat) => {
                   const pct = Math.round((stat.mastered / stat.total) * 100);
                   const isSelected = tableScope === String(stat.table);
+                  const tColor = TABLE_THEME[stat.table] ?? TABLE_THEME[2];
                   return (
                     <button
                       key={stat.table}
                       type="button"
                       onClick={() => handleSelectScope(String(stat.table) as TableScope)}
-                      className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer ${
+                      className={`w-full text-left p-2.5 rounded-2xl border-2 transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-blue-50/70 border-blue-300'
-                          : 'bg-slate-50/60 border-slate-200/80 hover:border-slate-300'
+                          ? 'bg-sky-50 border-sky-300'
+                          : 'bg-slate-50/70 border-transparent hover:border-sky-200'
                       }`}
                     >
                       <div className="flex items-center justify-between text-sm mb-1.5">
-                        <span className="font-semibold text-slate-900">
-                          {stat.table}× Table ({stat.table}×1 to {stat.table}×9)
+                        <span className={`font-display font-extrabold text-base ${tColor.accent}`}>
+                          {stat.table}×
                         </span>
-                        <span className="font-mono text-xs font-semibold text-slate-600 tabular-nums">
+                        <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-slate-600 tabular-nums">
+                          {stat.mastered === 9 && (
+                            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                          )}
                           {stat.mastered}/9
                         </span>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                      <div className="w-full h-2.5 rounded-full bg-slate-200/80 overflow-hidden">
                         <div
-                          className={`h-full rounded-full transition-all duration-300 ${
-                            stat.mastered === 9 ? 'bg-emerald-500' : 'bg-blue-600'
-                          }`}
+                          className={`h-full rounded-full transition-all duration-300 ${tColor.bar}`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -503,39 +576,33 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                 })}
               </div>
 
-              <div className="pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => onLaunchGame(tableScope)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-sm font-bold hover:bg-amber-300 active:translate-y-0.5 transition-all cursor-pointer"
-                >
-                  <Gamepad2 className="w-4 h-4" />
-                  Ready? Test in Games
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => onLaunchGame(tableScope)}
+                className="w-full min-h-[50px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 font-display text-base font-extrabold hover:bg-amber-300 active:translate-y-0.5 transition-all cursor-pointer"
+              >
+                <Gamepad2 className="w-5 h-5" />
+                លេងហ្គេម
+              </button>
             </aside>
           </div>
         </>
       ) : (
-        /* Full 2x1=2 to 9x9=81 Interactive Number Wall */
+        /* Full 2x1=2 to 9x9=81 Colorful Number Wall */
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl px-5 py-3.5">
-            <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-slate-600">
-              <span className="inline-flex items-center gap-1.5 text-slate-800">
-                <span className="w-3 h-3 rounded-xs bg-slate-100 border border-slate-300" />
-                New
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border-2 border-sky-100 rounded-2xl px-4 py-3">
+            <div className="flex items-center gap-4 text-xs font-bold text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-full bg-slate-200" />
+                ថ្មី
               </span>
-              <span className="inline-flex items-center gap-1.5 text-amber-800">
-                <span className="w-3 h-3 rounded-xs bg-amber-100 border border-amber-400" />
-                Learning
+              <span className="inline-flex items-center gap-1.5 text-amber-700">
+                <span className="w-3 h-3 rounded-full bg-amber-400" />
+                កំពុងរៀន
               </span>
-              <span className="inline-flex items-center gap-1.5 text-emerald-800">
-                <span className="w-3 h-3 rounded-xs bg-emerald-100 border border-emerald-400" />
-                Mastered
-              </span>
-              <span className="text-slate-400 hidden sm:inline">·</span>
-              <span className="text-slate-500">
-                Click any equation to study its flashcard or peek the answer
+              <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                <span className="w-3 h-3 rounded-full bg-emerald-500" />
+                ចេះច្បាស់
               </span>
             </div>
 
@@ -545,27 +612,29 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                 setWallHideAnswers((v) => !v);
                 setRevealedWallKeys({});
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-800 transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-50 border border-sky-200 hover:bg-sky-100 text-xs font-bold text-sky-800 transition-colors cursor-pointer whitespace-nowrap"
             >
-              {wallHideAnswers ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-              {wallHideAnswers ? 'Show All Answers' : 'Hide Answers (Self-Check)'}
+              {wallHideAnswers ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+              {wallHideAnswers ? 'បង្ហាញ' : 'លាក់'}
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {TABLES.map((table) => {
               const stat = getTableMasteryStats(activeProfile.factMastery, table);
+              const tColor = TABLE_THEME[table] ?? TABLE_THEME[2];
               return (
                 <div
                   key={table}
-                  className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5"
+                  className="bg-white border-2 border-sky-100 rounded-3xl p-4 space-y-2.5"
                 >
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <h3 className="font-display text-lg font-bold text-slate-900">
-                      {table}× Table
+                    <h3 className={`font-display text-xl font-extrabold ${tColor.accent}`}>
+                      {table}×
                     </h3>
-                    <span className="text-xs font-mono text-slate-500 tabular-nums">
-                      {stat.mastered}/9 mastered
+                    <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-slate-600 tabular-nums">
+                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                      {stat.mastered}/9
                     </span>
                   </div>
 
@@ -575,10 +644,10 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                       const isRevealed = !wallHideAnswers || revealedWallKeys[fact.key];
                       const cellStyle =
                         m.l === 2
-                          ? 'bg-emerald-50/75 border-emerald-200 text-emerald-950'
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
                           : m.l === 1
-                            ? 'bg-amber-50/75 border-amber-200 text-amber-950'
-                            : 'bg-slate-50/70 border-slate-200/80 text-slate-800';
+                            ? 'bg-amber-50 border-amber-300 text-amber-950'
+                            : 'bg-slate-50 border-slate-200/80 text-slate-800';
 
                       return (
                         <button
@@ -602,17 +671,17 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                               setViewMode('cards');
                             }
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border text-sm font-mono tabular-nums hover:border-blue-400 transition-colors cursor-pointer ${cellStyle}`}
+                          className={`w-full min-h-[42px] flex items-center justify-between px-3.5 py-2 rounded-xl border text-base font-mono font-bold tabular-nums hover:border-sky-400 transition-colors cursor-pointer ${cellStyle}`}
                         >
-                          <span className="font-semibold">
+                          <span>
                             {fact.a} × {fact.b} ={' '}
-                            <span className={isRevealed ? 'text-blue-700 font-bold' : 'text-slate-400'}>
+                            <span className={isRevealed ? tColor.accent : 'text-slate-400'}>
                               {isRevealed ? fact.product : '?'}
                             </span>
                           </span>
-                          <span className="font-sans text-[11px] font-medium opacity-75">
-                            {m.l === 2 ? '✓' : m.l === 1 ? 'Learning' : ''}
-                          </span>
+                          {m.l === 2 && (
+                            <Star className="w-4 h-4 fill-amber-400 text-amber-500 shrink-0" />
+                          )}
                         </button>
                       );
                     })}

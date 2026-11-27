@@ -86,26 +86,19 @@ export function StudentProfileModal({ open, onClose }: StudentProfileModalProps)
           <span className="w-11 h-1.5 rounded-full bg-slate-300" aria-hidden="true" />
         </div>
 
-        <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200">
-          <div>
-            <h2 id="student-modal-title" className="font-display text-xl font-bold text-slate-900">
-              {mode === 'create'
-                ? 'Add Student Profile'
-                : mode === 'edit'
-                  ? 'Edit Student Profile'
-                  : 'Students & Cloud Sync'}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {user
-                ? `Synced to cloud leaderboard · ${profiles.length} student${profiles.length === 1 ? '' : 's'}`
-                : 'Playing locally · Sign in with Google to join the shared weekly leaderboard'}
-            </p>
-          </div>
+        <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-sky-100">
+          <h2 id="student-modal-title" className="font-display text-xl font-extrabold text-slate-900">
+            {mode === 'create'
+              ? 'បន្ថែមក្មេងថ្មី'
+              : mode === 'edit'
+                ? 'កែប្រែឈ្មោះ'
+                : 'ឈ្មោះអ្នកលេង'}
+          </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
-            className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+            aria-label="បិទ"
+            className="min-h-[44px] min-w-[44px] rounded-2xl flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-sky-50 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -114,34 +107,34 @@ export function StudentProfileModal({ open, onClose }: StudentProfileModalProps)
         <div className="p-5 sm:p-6 space-y-5 overflow-y-auto">
           {/* Cloud Leaderboard Auth Banner */}
           {mode === 'list' && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-sky-50 border-2 border-sky-100">
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-slate-900">
-                  {user ? 'Cloud Leaderboard Connected' : 'Join Shared Cloud Leaderboard'}
+                <div className="text-sm font-bold text-slate-900">
+                  {user ? 'បានភ្ជាប់គណនី' : 'ភ្ជាប់គណនី Google'}
                 </div>
-                <p className="text-xs text-slate-600 mt-0.5 truncate">
-                  {user
-                    ? `Signed in as ${user.email || user.displayName}`
-                    : 'Save scores across devices and compete for weekly trophies.'}
-                </p>
+                {user && (
+                  <p className="text-xs text-slate-600 mt-0.5 truncate">
+                    {user.email || user.displayName}
+                  </p>
+                )}
               </div>
               {user ? (
                 <button
                   type="button"
                   onClick={() => signOutCloud()}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  Sign Out
+                  ចាកចេញ
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => signInCloud()}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500 border-b-4 border-sky-700 text-white text-xs font-bold hover:bg-sky-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Cloud className="w-3.5 h-3.5" />
-                  Sign in with Google
+                  ចូលគណនី
                 </button>
               )}
             </div>
@@ -155,10 +148,10 @@ export function StudentProfileModal({ open, onClose }: StudentProfileModalProps)
                   return (
                     <div
                       key={profile.profileId}
-                      className={`flex items-center justify-between gap-3 p-3 rounded-xl border transition-colors ${
+                      className={`flex items-center justify-between gap-3 p-3 rounded-2xl border-2 transition-colors ${
                         isActive
-                          ? 'bg-blue-50/60 border-blue-300'
-                          : 'bg-white border-slate-200 hover:border-slate-300'
+                          ? 'bg-sky-50 border-sky-300'
+                          : 'bg-white border-slate-200 hover:border-sky-200'
                       }`}
                     >
                       <button
@@ -171,11 +164,11 @@ export function StudentProfileModal({ open, onClose }: StudentProfileModalProps)
                       >
                         <AvatarBadge avatarId={profile.avatarId} size="sm" />
                         <div className="min-w-0">
-                          <div className="font-semibold text-sm text-slate-900 truncate">
+                          <div className="font-display font-extrabold text-base text-slate-900 truncate">
                             {profile.displayName}
                           </div>
-                          <div className="text-xs text-slate-500 tabular-nums">
-                            {profile.weeklyPoints} pts this week · {profile.masteredCount}/72 mastered
+                          <div className="text-xs font-bold text-slate-500 tabular-nums">
+                            {profile.weeklyPoints} ពិន្ទុ · {profile.masteredCount}/72
                           </div>
                         </div>
                       </button>
@@ -185,17 +178,17 @@ export function StudentProfileModal({ open, onClose }: StudentProfileModalProps)
                           <button
                             type="button"
                             onClick={openEdit}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors whitespace-nowrap cursor-pointer"
+                            className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold text-sky-700 hover:bg-sky-100 transition-colors whitespace-nowrap cursor-pointer"
                           >
-                            Edit
+                            កែ
                           </button>
                         )}
                         {profiles.length > 1 && (
                           <button
                             type="button"
                             onClick={() => deleteStudentProfile(profile.profileId)}
-                            aria-label={`Remove ${profile.displayName}`}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            aria-label={`លុប ${profile.displayName}`}
+                            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -206,21 +199,21 @@ export function StudentProfileModal({ open, onClose }: StudentProfileModalProps)
                 })}
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-between pt-2 border-t border-sky-100">
                 <button
                   type="button"
                   onClick={openCreate}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+                  className="min-h-[46px] inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white text-sm font-display font-extrabold hover:bg-emerald-600 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4" />
-                  Add Student
+                  បន្ថែមក្មេង
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="min-h-[46px] px-4 py-2.5 rounded-2xl text-sm font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
                 >
-                  Done
+                  រួចរាល់
                 </button>
               </div>
             </>
@@ -234,9 +227,9 @@ export function StudentProfileModal({ open, onClose }: StudentProfileModalProps)
               <div>
                 <label
                   htmlFor="student-nickname-input"
-                  className="block text-sm font-semibold text-slate-800 mb-1.5"
+                  className="block text-sm font-display font-extrabold text-slate-800 mb-1.5"
                 >
-                  Student Nickname
+                  ឈ្មោះ
                 </label>
                 <input
                   id="student-nickname-input"
@@ -245,17 +238,14 @@ export function StudentProfileModal({ open, onClose }: StudentProfileModalProps)
                   required
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
-                  placeholder="e.g. Maya, Leo, Sam"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15"
+                  placeholder="សរសេរឈ្មោះ..."
+                  className="w-full h-12 px-4 rounded-2xl border-2 border-sky-200 bg-sky-50/40 text-base font-bold text-slate-900 focus:bg-white focus:border-sky-500"
                 />
-                <p className="text-xs text-slate-500 mt-1">
-                  First name or playful nickname only (max 24 characters).
-                </p>
               </div>
 
               <div>
-                <div className="text-sm font-semibold text-slate-800 mb-2">
-                  Choose Classroom Mascot
+                <div className="text-sm font-display font-extrabold text-slate-800 mb-2">
+                  រូបតំណាង
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {availableEditAvatars.map((avatar) => {
@@ -265,45 +255,40 @@ export function StudentProfileModal({ open, onClose }: StudentProfileModalProps)
                         key={avatar.id}
                         type="button"
                         onClick={() => setSelectedAvatar(avatar.id)}
-                        className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                        className={`flex items-center gap-2.5 p-2.5 rounded-2xl border-2 text-left transition-colors cursor-pointer ${
                           isPicked
-                            ? 'border-blue-600 bg-blue-50/70'
-                            : 'border-slate-200 hover:border-slate-300 bg-white'
+                            ? 'border-sky-500 bg-sky-50'
+                            : 'border-slate-200 hover:border-sky-200 bg-white'
                         }`}
                       >
                         <AvatarBadge avatarId={avatar.id} size="sm" />
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-semibold text-slate-900 truncate">
+                          <div className="text-xs font-bold text-slate-900 truncate">
                             {avatar.name}
                           </div>
                         </div>
-                        {isPicked && <Check className="w-4 h-4 text-blue-600 shrink-0" />}
+                        {isPicked && <Check className="w-4 h-4 text-sky-600 shrink-0" />}
                       </button>
                     );
                   })}
                 </div>
-                {mode === 'create' && (
-                  <p className="text-xs text-slate-500 mt-2">
-                    Earn weekly points and master facts to unlock Honor Fox and Grandmaster Owl.
-                  </p>
-                )}
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-sky-100">
                 <button
                   type="button"
                   onClick={() => setMode('list')}
-                  className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 rounded-2xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                 >
-                  Cancel
+                  បោះបង់
                 </button>
                 <button
                   type="submit"
                   disabled={busy || !nameInput.trim()}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 disabled:opacity-50 transition-colors cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 text-white text-sm font-display font-extrabold hover:bg-sky-600 disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  {mode === 'create' ? 'Create Student' : 'Save Changes'}
+                  {mode === 'create' ? 'បង្កើត' : 'រក្សាទុក'}
                 </button>
               </div>
             </form>

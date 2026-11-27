@@ -33,9 +33,9 @@ export function setSoundMuted(muted: boolean): void {
 }
 
 export function getSoundVolume(): number {
-  if (typeof window === 'undefined') return 0.7;
+  if (typeof window === 'undefined') return 0.8;
   const raw = Number(window.localStorage.getItem(VOLUME_KEY));
-  if (!Number.isFinite(raw) || raw < 0 || raw > 1) return 0.7;
+  if (!Number.isFinite(raw) || raw < 0 || raw > 1) return 0.8;
   return raw;
 }
 
@@ -64,6 +64,7 @@ interface NoteSpec {
   gain?: number;
   type?: OscillatorType;
   slideTo?: number;
+  shimmer?: boolean;
 }
 
 function getThemeWave(theme: SoundTheme, fallback: OscillatorType = 'triangle'): OscillatorType {
@@ -92,28 +93,35 @@ function scheduleNote(spec: NoteSpec) {
     osc.frequency.exponentialRampToValueAtTime(spec.slideTo, now + spec.duration);
   }
 
-  // Soften square waves slightly so Arcade stays warm and kid-friendly
-  const themeScale = wave === 'square' ? 0.42 : theme === 'bell' ? 0.85 : 1;
-  const peak = Math.max(0.002, (spec.gain ?? 0.12) * vol * themeScale);
-  const attack = theme === 'marimba' ? 0.008 : 0.014;
+  // Keep Arcade warm and pleasant for children's ears, Marimba bouncy, Bell crystal-clear
+  const themeScale = wave === 'square' ? 0.36 : theme === 'bell' ? 0.9 : 1;
+  const peak = Math.max(0.002, (spec.gain ?? 0.16) * vol * themeScale);
+  const attack = theme === 'marimba' ? 0.007 : 0.012;
 
   gainNode.gain.setValueAtTime(0.0001, now);
   gainNode.gain.linearRampToValueAtTime(peak, now + attack);
   gainNode.gain.exponentialRampToValueAtTime(0.0001, now + spec.duration);
 
-  // Subtle harmonic overtone for marimba & bell richness
-  if (theme !== 'arcade') {
+  // Sparkly harmonic overtone for joyful kid-friendly clarity
+  if (theme !== 'arcade' || spec.shimmer) {
     const overtone = ctx.createOscillator();
     const overtoneGain = ctx.createGain();
     overtone.type = 'sine';
-    overtone.frequency.setValueAtTime(spec.freq * (theme === 'bell' ? 2.0 : 4.0), now);
+    const mult = spec.shimmer ? 2.0 : theme === 'bell' ? 2.0 : 3.0;
+    overtone.frequency.setValueAtTime(spec.freq * mult, now);
+    if (spec.slideTo) {
+      overtone.frequency.exponentialRampToValueAtTime(spec.slideTo * mult, now + spec.duration);
+    }
     overtoneGain.gain.setValueAtTime(0.0001, now);
-    overtoneGain.gain.linearRampToValueAtTime(peak * (theme === 'bell' ? 0.28 : 0.14), now + 0.006);
-    overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + spec.duration * 0.55);
+    overtoneGain.gain.linearRampToValueAtTime(
+      peak * (spec.shimmer ? 0.35 : theme === 'bell' ? 0.28 : 0.16),
+      now + 0.006
+    );
+    overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + spec.duration * 0.65);
     overtone.connect(overtoneGain);
     overtoneGain.connect(ctx.destination);
     overtone.start(now);
-    overtone.stop(now + spec.duration * 0.6 + 0.02);
+    overtone.stop(now + spec.duration * 0.7 + 0.02);
   }
 
   osc.connect(gainNode);
@@ -123,58 +131,62 @@ function scheduleNote(spec: NoteSpec) {
   osc.stop(now + spec.duration + 0.03);
 }
 
-// Pentatonic scale frequencies (C5 -> C6) for rising streak rewards
+// Bright major pentatonic roots (C5 -> A5) so streak rewards climb joyfully
 const STREAK_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
 export function playCardFlip() {
-  scheduleNote({ freq: 340, slideTo: 510, duration: 0.075, gain: 0.08, type: 'triangle' });
-  scheduleNote({ freq: 520, duration: 0.06, delay: 0.03, gain: 0.05, type: 'sine' });
+  scheduleNote({ freq: 380, slideTo: 580, duration: 0.075, gain: 0.1, type: 'sine' });
+  scheduleNote({ freq: 620, duration: 0.06, delay: 0.03, gain: 0.07, type: 'triangle' });
 }
 
+// Joyful sparkly "Ding-Ding-Ding!" rising major triad — unmistakable & exciting for kids
 export function playCorrectSound(streak = 1) {
   const root = STREAK_SCALE[Math.min(Math.max(0, streak - 1), STREAK_SCALE.length - 1)];
-  scheduleNote({ freq: root, duration: 0.14, delay: 0, gain: 0.12 });
-  scheduleNote({ freq: root * 1.25, duration: 0.2, delay: 0.07, gain: 0.12 });
+  scheduleNote({ freq: root, duration: 0.13, delay: 0, gain: 0.16, shimmer: true });
+  scheduleNote({ freq: root * 1.25, duration: 0.15, delay: 0.065, gain: 0.17, shimmer: true });
+  scheduleNote({ freq: root * 1.5, duration: 0.26, delay: 0.13, gain: 0.19, shimmer: true });
 }
 
+// Big celebratory rainbow arpeggio on 5-in-a-row streaks
 export function playComboMilestone() {
-  scheduleNote({ freq: 523.25, duration: 0.14, delay: 0, gain: 0.12 });
-  scheduleNote({ freq: 659.25, duration: 0.14, delay: 0.07, gain: 0.12 });
-  scheduleNote({ freq: 783.99, duration: 0.16, delay: 0.14, gain: 0.13 });
-  scheduleNote({ freq: 1046.5, duration: 0.26, delay: 0.21, gain: 0.14 });
+  scheduleNote({ freq: 523.25, duration: 0.13, delay: 0, gain: 0.15, shimmer: true });
+  scheduleNote({ freq: 659.25, duration: 0.13, delay: 0.065, gain: 0.16, shimmer: true });
+  scheduleNote({ freq: 783.99, duration: 0.15, delay: 0.13, gain: 0.17, shimmer: true });
+  scheduleNote({ freq: 1046.5, duration: 0.3, delay: 0.195, gain: 0.2, shimmer: true });
 }
 
+// Playful, unmistakable gentle cartoon "uh-oh / boing-bonk" descending two-tone (never scary)
 export function playWrongSound() {
-  // Gentle, non-harsh descending wooden double-boop
-  scheduleNote({ freq: 270, slideTo: 235, duration: 0.13, delay: 0, gain: 0.1, type: 'triangle' });
-  scheduleNote({ freq: 215, slideTo: 185, duration: 0.18, delay: 0.1, gain: 0.09, type: 'triangle' });
+  scheduleNote({ freq: 330, slideTo: 255, duration: 0.14, delay: 0, gain: 0.16, type: 'triangle' });
+  scheduleNote({ freq: 245, slideTo: 165, duration: 0.24, delay: 0.12, gain: 0.17, type: 'triangle' });
+  scheduleNote({ freq: 165, slideTo: 140, duration: 0.18, delay: 0.12, gain: 0.08, type: 'sine' });
 }
 
 export function playHeartLost() {
-  scheduleNote({ freq: 330, slideTo: 245, duration: 0.16, delay: 0, gain: 0.11, type: 'triangle' });
-  scheduleNote({ freq: 230, slideTo: 165, duration: 0.24, delay: 0.12, gain: 0.1, type: 'triangle' });
+  scheduleNote({ freq: 350, slideTo: 250, duration: 0.15, delay: 0, gain: 0.15, type: 'triangle' });
+  scheduleNote({ freq: 240, slideTo: 150, duration: 0.26, delay: 0.13, gain: 0.16, type: 'triangle' });
 }
 
 export function playMemoryMatch(streak = 1) {
   const root = STREAK_SCALE[Math.min(Math.max(0, streak - 1), STREAK_SCALE.length - 1)];
-  scheduleNote({ freq: root, duration: 0.12, delay: 0, gain: 0.11 });
-  scheduleNote({ freq: root * 1.5, duration: 0.22, delay: 0.065, gain: 0.12 });
+  scheduleNote({ freq: root, duration: 0.12, delay: 0, gain: 0.15, shimmer: true });
+  scheduleNote({ freq: root * 1.5, duration: 0.24, delay: 0.07, gain: 0.18, shimmer: true });
 }
 
 export function playMemoryMismatch() {
-  scheduleNote({ freq: 245, duration: 0.1, delay: 0, gain: 0.07, type: 'triangle' });
-  scheduleNote({ freq: 205, duration: 0.12, delay: 0.08, gain: 0.06, type: 'triangle' });
+  scheduleNote({ freq: 290, slideTo: 235, duration: 0.11, delay: 0, gain: 0.12, type: 'triangle' });
+  scheduleNote({ freq: 220, slideTo: 175, duration: 0.16, delay: 0.09, gain: 0.11, type: 'triangle' });
 }
 
 export function playCountdownTick(secondsLeft: number) {
   const freq = secondsLeft <= 2 ? 880 : 660;
-  scheduleNote({ freq, duration: 0.06, delay: 0, gain: 0.07, type: 'sine' });
+  scheduleNote({ freq, duration: 0.065, delay: 0, gain: 0.09, type: 'sine' });
 }
 
 export function playGameStart() {
-  scheduleNote({ freq: 440, duration: 0.1, delay: 0, gain: 0.1 });
-  scheduleNote({ freq: 554.37, duration: 0.1, delay: 0.08, gain: 0.1 });
-  scheduleNote({ freq: 659.25, duration: 0.18, delay: 0.16, gain: 0.12 });
+  scheduleNote({ freq: 440, duration: 0.1, delay: 0, gain: 0.13, shimmer: true });
+  scheduleNote({ freq: 554.37, duration: 0.1, delay: 0.075, gain: 0.14, shimmer: true });
+  scheduleNote({ freq: 659.25, duration: 0.2, delay: 0.15, gain: 0.16, shimmer: true });
 }
 
 export function playFanfare() {
@@ -182,9 +194,10 @@ export function playFanfare() {
   notes.forEach((freq, idx) => {
     scheduleNote({
       freq,
-      duration: idx === notes.length - 1 ? 0.36 : 0.18,
-      delay: idx * 0.08,
-      gain: 0.12,
+      duration: idx === notes.length - 1 ? 0.38 : 0.17,
+      delay: idx * 0.075,
+      gain: 0.16,
+      shimmer: true,
     });
   });
 }
