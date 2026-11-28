@@ -1,0 +1,23 @@
+{
+  "name": "TimesPop — រៀនមេគុណ",
+  "short_name": "TimesPop",
+  "description": "ហ្គេមរៀនមេគុណសម្រាប់កុមារ 2×1 ដល់ 9×9 ប័ណ្ណរៀន ហ្គេមឆ្លើយរហ័ស និង រង្វាន់ប្រចាំសប្តាហ៍។",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F2F7FF",
+  "theme_color": "#0284C7",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
