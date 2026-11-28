@@ -8,6 +8,7 @@ import {
   Gamepad2,
   Grid2x2,
   Layers,
+  ListOrdered,
   RotateCw,
   Shuffle,
   Star,
@@ -118,6 +119,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
   const [cardIndex, setCardIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [showArrayHelper, setShowArrayHelper] = useState(true);
+  const [isShuffled, setIsShuffled] = useState(false);
   const [wallHideAnswers, setWallHideAnswers] = useState(false);
   const [revealedWallKeys, setRevealedWallKeys] = useState<Record<string, boolean>>({});
   const [sessionKnownCount, setSessionKnownCount] = useState(0);
@@ -128,6 +130,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
       const tablePrefix = initialFactKey.split('x')[0] as TableScope;
       const scoped = filterFactsByScope(tablePrefix, activeProfile.factMastery);
       setTableScope(tablePrefix);
+      setIsShuffled(false);
       setDeck(scoped);
       const idx = scoped.findIndex((f) => f.key === initialFactKey);
       setCardIndex(idx >= 0 ? idx : 0);
@@ -138,14 +141,14 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
 
   const handleSelectScope = useCallback(
     (nextScope: TableScope) => {
-      const nextDeck = filterFactsByScope(nextScope, activeProfile.factMastery);
+      const ordered = filterFactsByScope(nextScope, activeProfile.factMastery);
       setTableScope(nextScope);
-      setDeck(nextDeck);
+      setDeck(isShuffled ? shuffleArray(ordered) : ordered);
       setCardIndex(0);
       setIsFlipped(false);
       playCardFlip();
     },
-    [activeProfile.factMastery]
+    [activeProfile.factMastery, isShuffled]
   );
 
   const currentCard = deck[cardIndex] ?? deck[0] ?? ALL_FACTS[0];
@@ -167,12 +170,15 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
     setCardIndex((prev) => (prev + 1) % deck.length);
   }, [deck.length]);
 
-  const handleShuffle = useCallback(() => {
-    setDeck((prev) => shuffleArray(prev));
+  const handleToggleShuffle = useCallback(() => {
+    const nextShuffled = !isShuffled;
+    const ordered = filterFactsByScope(tableScope, activeProfile.factMastery);
+    setIsShuffled(nextShuffled);
+    setDeck(nextShuffled ? shuffleArray(ordered) : ordered);
     setCardIndex(0);
     setIsFlipped(false);
     playCardFlip();
-  }, []);
+  }, [activeProfile.factMastery, isShuffled, tableScope]);
 
   const handleMarkCard = useCallback(
     async (known: boolean) => {
@@ -233,8 +239,8 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
     [activeProfile.factMastery]
   );
 
-  const skipCountSequence = useMemo(() => {
-    return Array.from({ length: currentCard.b }, (_, i) => (i + 1) * currentCard.a).join(' · ');
+  const repeatedAddition = useMemo(() => {
+    return Array.from({ length: currentCard.b }, () => currentCard.a).join(' + ');
   }, [currentCard]);
 
   return (
@@ -357,23 +363,37 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                   <button
                     type="button"
                     onClick={() => setShowArrayHelper((v) => !v)}
+                    aria-pressed={showArrayHelper}
                     aria-label={showArrayHelper ? 'លាក់គ្រាប់' : 'បង្ហាញគ្រាប់'}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-white border-2 border-sky-100 text-slate-700 font-bold hover:bg-sky-50 transition-colors cursor-pointer"
+                    className={`min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl border-2 font-bold transition-all cursor-pointer ${
+                      showArrayHelper
+                        ? 'bg-sky-500 border-sky-600 text-white shadow-xs'
+                        : 'bg-white border-slate-200 text-slate-400 hover:bg-slate-50 hover:text-slate-600'
+                    }`}
                   >
                     {showArrayHelper ? (
-                      <Eye className="w-4 h-4 text-sky-600" />
+                      <Eye className="w-4 h-4" />
                     ) : (
-                      <EyeOff className="w-4 h-4 text-slate-400" />
+                      <EyeOff className="w-4 h-4" />
                     )}
                     គ្រាប់
                   </button>
                   <button
                     type="button"
-                    onClick={handleShuffle}
-                    aria-label="លាយប័ណ្ណ"
-                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-white border-2 border-sky-100 text-slate-700 font-bold hover:bg-sky-50 transition-colors cursor-pointer"
+                    onClick={handleToggleShuffle}
+                    aria-pressed={isShuffled}
+                    aria-label={isShuffled ? 'បិទលាយប័ណ្ណ' : 'បើកលាយប័ណ្ណ'}
+                    className={`min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl border-2 font-bold transition-all cursor-pointer ${
+                      isShuffled
+                        ? 'bg-violet-500 border-violet-600 text-white shadow-xs'
+                        : 'bg-white border-slate-200 text-slate-400 hover:bg-slate-50 hover:text-slate-600'
+                    }`}
                   >
-                    <Shuffle className="w-4 h-4 text-violet-600" />
+                    {isShuffled ? (
+                      <Shuffle className="w-4 h-4" />
+                    ) : (
+                      <ListOrdered className="w-4 h-4" />
+                    )}
                     លាយ
                   </button>
                 </div>
@@ -461,8 +481,13 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                         <span className="text-emerald-600">{currentCard.product}</span>
                       </div>
 
-                      <div className="mt-5 px-4 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-900 font-mono font-bold tabular-nums max-w-full overflow-x-auto">
-                        {skipCountSequence}
+                      <div className="mt-5 px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 max-w-full space-y-0.5">
+                        <div className="text-[11px] font-bold text-amber-700">
+                          បូកម្តង {currentCard.a} ({currentCard.b} ដង)
+                        </div>
+                        <div className="text-xs sm:text-sm text-amber-950 font-mono font-bold tabular-nums leading-relaxed">
+                          {repeatedAddition} = <span className="text-emerald-700">{currentCard.product}</span>
+                        </div>
                       </div>
                     </div>
 
@@ -664,6 +689,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                                 activeProfile.factMastery
                               );
                               setTableScope(String(table) as TableScope);
+                              setIsShuffled(false);
                               setDeck(scoped);
                               const idx = scoped.findIndex((f) => f.key === fact.key);
                               setCardIndex(idx >= 0 ? idx : 0);

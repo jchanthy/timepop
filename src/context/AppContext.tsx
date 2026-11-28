@@ -511,9 +511,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       await signInWithGoogle();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Sign-in was cancelled.';
-      if (!msg.includes('popup-closed-by-user')) {
-        setSyncError('Could not complete Google sign-in. Please try again.');
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      const msg = err instanceof Error ? err.message : '';
+
+      if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request' ||
+        msg.includes('popup-closed-by-user')
+      ) {
+        return;
+      }
+
+      if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
+        setSyncError('កម្មវិធីរុករកបានបិទ Pop-up។ សូមអនុញ្ញាត Pop-up ឬបើកក្នុង Chrome / Safari។');
+      } else if (
+        code === 'auth/operation-not-supported-in-this-environment' ||
+        code === 'auth/unauthorized-domain'
+      ) {
+        setSyncError('សូមបើកតំណនេះក្នុងកម្មវិធី Chrome ឬ Safari ដើម្បីចូលគណនី Google។');
+      } else {
+        setSyncError('មិនអាចចូលគណនី Google បានទេ។ សូមសាកល្បងម្តងទៀតក្នុង Chrome ឬ Safari។');
       }
     }
   }, []);

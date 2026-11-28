@@ -14,6 +14,8 @@ export function StudentProfileModal({ open, onClose }: StudentProfileModalProps)
     user,
     profiles,
     activeProfile,
+    syncError,
+    clearSyncError,
     signInCloud,
     signOutCloud,
     selectProfile,
@@ -105,6 +107,20 @@ export function StudentProfileModal({ open, onClose }: StudentProfileModalProps)
         </div>
 
         <div className="p-5 sm:p-6 space-y-5 overflow-y-auto">
+          {syncError && (
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">
+              <span>{syncError}</span>
+              <button
+                type="button"
+                onClick={clearSyncError}
+                aria-label="បិទ"
+                className="p-1 text-rose-500 hover:text-rose-800 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
           {/* Cloud Leaderboard Auth Banner */}
           {mode === 'list' && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-sky-50 border-2 border-sky-100">
