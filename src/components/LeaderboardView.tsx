@@ -1,26 +1,41 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Clock, Cloud, Crown, Flame, Gamepad2, Medal, Star, Trophy } from 'lucide-react';
+import {
+  Camera,
+  Clock,
+  Cloud,
+  Crown,
+  Flame,
+  Gamepad2,
+  Medal,
+  QrCode,
+  Star,
+  Trophy,
+  Users,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getWeekResetCountdown } from '../lib/mathData';
 import { TROPHY_CUP_IMAGE } from '../lib/rewardsCatalog';
 import { WeeklyLeaderboardEntry } from '../types';
 import { AvatarBadge } from './AvatarBadge';
+import { FriendsModalTab } from './FriendsQrModal';
 
 interface LeaderboardViewProps {
   onPlayGames: () => void;
+  onOpenFriends: (tab?: FriendsModalTab) => void;
 }
 
-export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
+export function LeaderboardView({ onPlayGames, onOpenFriends }: LeaderboardViewProps) {
   const {
-    user,
+    isGoogleUser,
     isSyncing,
     currentWeekKey,
     activeProfile,
+    friends,
     leaderboardEntries,
     signInCloud,
   } = useApp();
 
-  const [scope, setScope] = useState<'week' | 'all_time'>('week');
+  const [scope, setScope] = useState<'week' | 'friends' | 'all_time'>('week');
   const [countdown, setCountdown] = useState(() => getWeekResetCountdown());
   const [trophyImgError, setTrophyImgError] = useState(false);
 
@@ -29,7 +44,23 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
     return () => window.clearInterval(id);
   }, []);
 
+  const friendIdSet = useMemo(() => {
+    const set = new Set<string>([activeProfile.profileId]);
+    for (const f of friends) set.add(f.profileId);
+    return set;
+  }, [activeProfile.profileId, friends]);
+
   const rankedEntries = useMemo<WeeklyLeaderboardEntry[]>(() => {
+    if (scope === 'friends') {
+      return leaderboardEntries
+        .filter((e) => e.weekKey === currentWeekKey && friendIdSet.has(e.profileId))
+        .sort((a, b) => {
+          if (b.weeklyPoints !== a.weeklyPoints) return b.weeklyPoints - a.weeklyPoints;
+          if (b.masteredCount !== a.masteredCount) return b.masteredCount - a.masteredCount;
+          return b.bestStreak - a.bestStreak;
+        });
+    }
+
     if (scope === 'week') {
       return leaderboardEntries
         .filter((e) => e.weekKey === currentWeekKey)
@@ -51,7 +82,7 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
       if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
       return b.masteredCount - a.masteredCount;
     });
-  }, [leaderboardEntries, scope, currentWeekKey]);
+  }, [leaderboardEntries, scope, currentWeekKey, friendIdSet]);
 
   const myRankIndex = rankedEntries.findIndex((e) => e.profileId === activeProfile.profileId);
   const myRank = myRankIndex >= 0 ? myRankIndex + 1 : null;
@@ -79,7 +110,7 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
             <button
               type="button"
               onClick={() => setScope('week')}
-              className={`min-h-[38px] px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
                 scope === 'week'
                   ? 'bg-white text-amber-800 shadow-xs'
                   : 'text-amber-900/70 hover:text-slate-900'
@@ -89,8 +120,20 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
             </button>
             <button
               type="button"
+              onClick={() => setScope('friends')}
+              className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+                scope === 'friends'
+                  ? 'bg-white text-violet-700 shadow-xs'
+                  : 'text-amber-900/70 hover:text-slate-900'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              មិត្ត ({friends.length})
+            </button>
+            <button
+              type="button"
               onClick={() => setScope('all_time')}
-              className={`min-h-[38px] px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
                 scope === 'all_time'
                   ? 'bg-white text-amber-800 shadow-xs'
                   : 'text-amber-900/70 hover:text-slate-900'
@@ -99,6 +142,15 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
               សរុប
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => onOpenFriends('scan')}
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-2xl bg-violet-500 border-b-4 border-violet-700 text-white font-display text-sm font-extrabold hover:bg-violet-600 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
+          >
+            <QrCode className="w-4 h-4" />
+            ស្កេន QR មិត្ត
+          </button>
 
           <button
             type="button"
@@ -111,27 +163,50 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
         </div>
       </div>
 
-      {/* Compact Cloud Join Bar for Guest Players */}
-      {!user && (
-        <div className="bg-white border-2 border-sky-200 rounded-3xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
-              <Cloud className="w-5 h-5" />
-            </div>
-            <div className="font-display text-base font-extrabold text-slate-900">
-              ចូលរួមតារាងពិន្ទុ
-            </div>
+      {/* Add Friends via QR Banner (No Google Sign-In Required!) */}
+      <div className="bg-white border-2 border-violet-200 rounded-3xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-violet-100 text-violet-600 flex items-center justify-center shrink-0">
+            <QrCode className="w-6 h-6" />
           </div>
+          <div>
+            <div className="font-display text-base font-extrabold text-slate-900">
+              បន្ថែមមិត្តភក្តិដោយ QR Code
+            </div>
+            <p className="text-xs font-semibold text-slate-600">
+              ស្កេន QR គ្នាទៅវិញទៅមកដោយមិនបាច់ចូលគណនី Google
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full sm:w-auto shrink-0">
           <button
             type="button"
-            onClick={() => signInCloud()}
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 text-white font-display text-sm font-extrabold hover:bg-sky-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => onOpenFriends('my_qr')}
+            className="w-full sm:w-auto min-h-[50px] sm:min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-violet-500 border-b-4 border-violet-700 text-white font-display text-sm sm:text-base font-extrabold hover:bg-violet-600 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
           >
-            <Cloud className="w-4 h-4" />
-            ចូលគណនី
+            <QrCode className="w-5 h-5 shrink-0" />
+            QR ខ្ញុំ
           </button>
+          <button
+            type="button"
+            onClick={() => onOpenFriends('scan')}
+            className="w-full sm:w-auto min-h-[50px] sm:min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white font-display text-sm sm:text-base font-extrabold hover:bg-emerald-600 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
+          >
+            <Camera className="w-5 h-5 shrink-0" />
+            ស្កេន QR
+          </button>
+          {!isGoogleUser && (
+            <button
+              type="button"
+              onClick={() => signInCloud()}
+              className="col-span-2 sm:col-span-1 w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-2xl bg-sky-50 border-2 border-sky-200 text-sky-700 font-display text-xs font-extrabold hover:bg-sky-100 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Cloud className="w-3.5 h-3.5" />
+              Google
+            </button>
+          )}
         </div>
-      )}
+      </div>
 
       {/* Top 3 Podium + Weekly Trophy Cup */}
       {topThree.length > 0 && (
@@ -171,7 +246,7 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
                 const rank = orderIdx + 1;
                 const isFirst = rank === 1;
                 const isMe = entry.profileId === activeProfile.profileId;
-                const pts = scope === 'week' ? entry.weeklyPoints : entry.totalPoints;
+                const pts = scope === 'all_time' ? entry.totalPoints : entry.weeklyPoints;
 
                 return (
                   <div
@@ -290,7 +365,7 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
               {rankedEntries.map((entry, idx) => {
                 const rank = idx + 1;
                 const isMe = entry.profileId === activeProfile.profileId;
-                const pts = scope === 'week' ? entry.weeklyPoints : entry.totalPoints;
+                const pts = scope === 'all_time' ? entry.totalPoints : entry.weeklyPoints;
                 return (
                   <div
                     key={entry.entryId}
@@ -347,7 +422,7 @@ export function LeaderboardView({ onPlayGames }: LeaderboardViewProps) {
                   {rankedEntries.map((entry, idx) => {
                     const rank = idx + 1;
                     const isMe = entry.profileId === activeProfile.profileId;
-                    const pts = scope === 'week' ? entry.weeklyPoints : entry.totalPoints;
+                    const pts = scope === 'all_time' ? entry.totalPoints : entry.weeklyPoints;
                     return (
                       <tr
                         key={entry.entryId}

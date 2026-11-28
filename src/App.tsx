@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Award, BarChart3, BookOpen, Gamepad2, Trophy, X } from 'lucide-react';
+import { Award, BarChart3, BookOpen, Gamepad2, QrCode, Trophy, Users, X } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { AvatarBadge } from './components/AvatarBadge';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { FriendsModalTab, FriendsQrModal } from './components/FriendsQrModal';
 import { GamesView } from './components/GamesView';
 import { LeaderboardView } from './components/LeaderboardView';
 import { ProgressView } from './components/ProgressView';
@@ -68,13 +69,21 @@ const NAV_ITEMS: {
 ];
 
 function TimesPopShell() {
-  const { activeProfile, notifications, dismissNotification, syncError, clearSyncError } = useApp();
+  const { activeProfile, friends, notifications, dismissNotification, syncError, clearSyncError } =
+    useApp();
 
   const [activeTab, setActiveTab] = useState<NavTab>('study');
   const [gameScope, setGameScope] = useState<TableScope>('all');
   const [studyScope, setStudyScope] = useState<TableScope>('2');
   const [studyFactKey, setStudyFactKey] = useState<string | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [friendsModalOpen, setFriendsModalOpen] = useState(false);
+  const [friendsModalTab, setFriendsModalTab] = useState<FriendsModalTab>('my_qr');
+
+  const handleOpenFriends = (tab: FriendsModalTab = 'my_qr') => {
+    setFriendsModalTab(tab);
+    setFriendsModalOpen(true);
+  };
 
   const handleLaunchGame = (scope: TableScope) => {
     setGameScope(scope);
@@ -129,15 +138,30 @@ function TimesPopShell() {
             })}
           </nav>
 
-          {/* Zone 3: 1 primary action button (Kid Avatar Switcher) */}
-          <div className="shrink-0">
+          {/* Zone 3: QR Friends + Kid Avatar Switcher */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleOpenFriends('my_qr')}
+              aria-label="QR មិត្តភក្តិ"
+              className="relative inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 min-h-[40px] md:min-h-[42px] rounded-2xl bg-violet-500 border-b-[3px] border-violet-700 text-white text-xs sm:text-sm font-bold hover:bg-violet-600 active:translate-y-0.5 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <QrCode className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">QR មិត្ត</span>
+              {friends.length > 0 && (
+                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-950 font-mono text-[11px] font-extrabold inline-flex items-center justify-center">
+                  {friends.length}
+                </span>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => setProfileModalOpen(true)}
-              className="inline-flex items-center gap-2 pl-1.5 pr-3.5 min-h-[40px] md:min-h-[42px] py-1 rounded-2xl bg-sky-600 border-b-[3px] border-sky-800 text-white text-xs sm:text-sm font-bold hover:bg-sky-700 active:translate-y-0.5 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 pl-1.5 pr-3 sm:pr-3.5 min-h-[40px] md:min-h-[42px] py-1 rounded-2xl bg-sky-600 border-b-[3px] border-sky-800 text-white text-xs sm:text-sm font-bold hover:bg-sky-700 active:translate-y-0.5 transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <AvatarBadge avatarId={activeProfile.avatarId} size="xs" />
-              <span className="max-w-[100px] sm:max-w-[130px] truncate">
+              <span className="max-w-[84px] sm:max-w-[124px] truncate">
                 {activeProfile.displayName}
               </span>
             </button>
@@ -184,7 +208,10 @@ function TimesPopShell() {
           />
         )}
         {activeTab === 'leaderboard' && (
-          <LeaderboardView onPlayGames={() => setActiveTab('games')} />
+          <LeaderboardView
+            onPlayGames={() => setActiveTab('games')}
+            onOpenFriends={handleOpenFriends}
+          />
         )}
         {activeTab === 'rewards' && <RewardsView />}
       </main>
@@ -251,7 +278,11 @@ function TimesPopShell() {
               className="bg-amber-400 text-slate-950 border-2 border-amber-500 rounded-2xl p-3.5 shadow-lg flex items-center gap-3"
             >
               <div className="w-10 h-10 rounded-xl bg-white/80 text-amber-600 flex items-center justify-center shrink-0">
-                <Award className="w-6 h-6" />
+                {note.kind === 'friend' ? (
+                  <Users className="w-6 h-6 text-violet-600" />
+                ) : (
+                  <Award className="w-6 h-6" />
+                )}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="font-display font-extrabold text-sm">{note.title}</div>
@@ -273,6 +304,17 @@ function TimesPopShell() {
       <StudentProfileModal
         open={profileModalOpen}
         onClose={() => setProfileModalOpen(false)}
+        onOpenFriends={(tab) => {
+          setProfileModalOpen(false);
+          handleOpenFriends(tab);
+        }}
+      />
+
+      <FriendsQrModal
+        open={friendsModalOpen}
+        initialTab={friendsModalTab}
+        onClose={() => setFriendsModalOpen(false)}
+        onPlayGames={() => setActiveTab('games')}
       />
     </div>
   );

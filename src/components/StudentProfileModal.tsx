@@ -1,19 +1,27 @@
 import React, { useState } from 'react';
-import { Check, Cloud, LogOut, Plus, Trash2, UserPlus, X } from 'lucide-react';
+import { Camera, Check, Cloud, LogOut, Plus, QrCode, Trash2, UserPlus, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { AVATAR_CATALOG } from '../lib/rewardsCatalog';
 import { AvatarBadge } from './AvatarBadge';
+import { FriendsModalTab } from './FriendsQrModal';
 
 interface StudentProfileModalProps {
   open: boolean;
   onClose: () => void;
+  onOpenFriends?: (tab: FriendsModalTab) => void;
 }
 
-export function StudentProfileModal({ open, onClose }: StudentProfileModalProps) {
+export function StudentProfileModal({
+  open,
+  onClose,
+  onOpenFriends,
+}: StudentProfileModalProps) {
   const {
     user,
+    isGoogleUser,
     profiles,
     activeProfile,
+    friends,
     syncError,
     clearSyncError,
     signInCloud,
@@ -121,20 +129,57 @@ export function StudentProfileModal({ open, onClose }: StudentProfileModalProps)
             </div>
           )}
 
-          {/* Cloud Leaderboard Auth Banner */}
+          {/* QR Friends Quick Card (No Google Sign-In Needed) */}
+          {mode === 'list' && onOpenFriends && (
+            <div className="p-4 rounded-3xl bg-violet-50 border-2 border-violet-200 flex flex-col gap-3.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-violet-500 text-white flex items-center justify-center shrink-0">
+                  <QrCode className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-display text-base font-extrabold text-slate-900">
+                    QR មិត្តភក្តិ ({friends.length})
+                  </div>
+                  <p className="text-xs font-semibold text-violet-800/80">
+                    ស្កេនបន្ថែមមិត្តដោយមិនបាច់ចូល Google
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 w-full">
+                <button
+                  type="button"
+                  onClick={() => onOpenFriends('my_qr')}
+                  className="w-full min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-violet-500 border-b-4 border-violet-700 text-white font-display text-base font-extrabold hover:bg-violet-600 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
+                >
+                  <QrCode className="w-5 h-5 shrink-0" />
+                  QR ខ្ញុំ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenFriends('scan')}
+                  className="w-full min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white font-display text-base font-extrabold hover:bg-emerald-600 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
+                >
+                  <Camera className="w-5 h-5 shrink-0" />
+                  ស្កេន
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Optional Cloud Google Auth Banner */}
           {mode === 'list' && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-sky-50 border-2 border-sky-100">
               <div className="min-w-0">
                 <div className="text-sm font-bold text-slate-900">
-                  {user ? 'បានភ្ជាប់គណនី' : 'ភ្ជាប់គណនី Google'}
+                  {isGoogleUser ? 'បានភ្ជាប់គណនី Google' : 'ភ្ជាប់គណនី Google (ជម្រើស)'}
                 </div>
-                {user && (
+                {isGoogleUser && user && (
                   <p className="text-xs text-slate-600 mt-0.5 truncate">
                     {user.email || user.displayName}
                   </p>
                 )}
               </div>
-              {user ? (
+              {isGoogleUser ? (
                 <button
                   type="button"
                   onClick={() => signOutCloud()}

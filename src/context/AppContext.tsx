@@ -19,6 +19,7 @@ import {
 import {
   CompletedRoundPayload,
   FactMasteryMap,
+  FriendProfile,
   GameSession,
   StudentProfile,
   UnlockNotification,
@@ -29,6 +30,11 @@ import {
   countMasteredFacts,
   getISOWeekKey,
 } from '../lib/mathData';
+import {
+  extractPlainFriendCode,
+  parseFriendQrPayload,
+  sanitizeFriendCode,
+} from '../lib/friendQr';
 import { evaluateProfileRewards } from '../lib/rewardsCatalog';
 import {
   auth,
@@ -40,6 +46,7 @@ import {
   sanitizeAvatarId,
   sanitizeDisplayName,
   sanitizeId,
+  signInAnonymouslyQuietly,
   signInWithGoogle,
   signOutAccount,
   syncCloudProfileAndSession,
@@ -57,10 +64,18 @@ import {
 
 const LOCAL_PROFILES_KEY = 'timespop_local_profiles_v1';
 const LOCAL_SESSIONS_KEY = 'timespop_local_sessions_v1';
+const LOCAL_FRIENDS_KEY = 'timespop_local_friends_v1';
 const ACTIVE_PROFILE_KEY = 'timespop_active_profile_id_v1';
 
 const PLAYER_SETUP_DONE_KEY = 'timespop_player_setup_done_v1';
 const STARTER_AVATARS = ['fox', 'owl', 'panda', 'cat'];
+
+export interface AddFriendResult {
+  ok: boolean;
+  friend?: FriendProfile;
+  alreadyExisted?: boolean;
+  error?: string;
+}
 
 function withStarterAvatars(list: string[] | undefined): string[] {
   return Array.from(new Set([...STARTER_AVATARS, ...(Array.isArray(list) ? list : [])])).slice(0, 12);
@@ -73,14 +88,18 @@ function createDefaultProfile(
   profileId?: string
 ): StudentProfile {
   const weekKey = getISOWeekKey();
+  const id =
+    profileId || `kid_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   return {
-    profileId: profileId || `kid_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    profileId: id,
     ownerUid,
     displayName: sanitizeDisplayName(displayName),
     avatarId: sanitizeAvatarId(avatarId),
     unlockedAvatars: [...STARTER_AVATARS],
     earnedBadges: [],
     weeklyTrophies: [],
+    friendCode: sanitizeFriendCode(undefined, id),
+    friendIds: [],
     totalPoints: 0,
     weeklyPoints: 0,
     currentWeekKey: weekKey,
@@ -105,12 +124,31 @@ function loadLocalProfiles(): StudentProfile[] {
     }
     const parsed = JSON.parse(raw) as StudentProfile[];
     if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed.map((p) => ({ ...p, unlockedAvatars: withStarterAvatars(p.unlockedAvatars) }));
+      return parsed.map((p) => ({
+        ...p,
+        unlockedAvatars: withStarterAvatars(p.unlockedAvatars),
+        friendCode: sanitizeFriendCode(p.friendCode, p.profileId),
+        friendIds: Array.isArray(p.friendIds) ? p.friendIds.slice(0, 40) : [],
+      }));
     }
   } catch {
     // Fallback to starter profile
   }
   return [createDefaultProfile('Player 1', 'fox', 'local', 'kid_starter_1')];
+}
+
+function loadLocalFriendsMap(): Record<string, FriendProfile[]> {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_FRIENDS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, FriendProfile[]>;
+    if (parsed && typeof parsed === 'object') {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return {};
 }
 
 function loadLocalSessions(): GameSession[] {
@@ -141,6 +179,7 @@ function timestampToMs(ts: unknown): number {
 
 interface AppContextValue {
   user: User | null;
+  isGoogleUser: boolean;
   authReady: boolean;
   isSyncing: boolean;
   syncError: string | null;
@@ -148,6 +187,7 @@ interface AppContextValue {
   currentWeekKey: string;
   profiles: StudentProfile[];
   activeProfile: StudentProfile;
+  friends: FriendProfile[];
   playerSetupDone: boolean;
   markPlayerSetupDone: () => void;
   sessions: GameSession[];
@@ -166,6 +206,9 @@ interface AppContextValue {
   createStudentProfile: (displayName: string, avatarId: string) => Promise<void>;
   updateStudentIdentity: (displayName: string, avatarId: string) => Promise<void>;
   deleteStudentProfile: (profileId: string) => Promise<void>;
+  addFriendFromQr: (rawPayload: string) => Promise<AddFriendResult>;
+  addFriendByCode: (codeInput: string) => Promise<AddFriendResult>;
+  removeFriend: (friendProfileId: string) => Promise<void>;
   recordFlashcardAttempt: (factKey: string, known: boolean) => Promise<void>;
   recordCompletedRound: (payload: CompletedRoundPayload) => Promise<UnlockNotification[]>;
 }
@@ -183,6 +226,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     loadLocalProfiles().map((p) => normalizeWeekRollover(p, currentWeekKey))
   );
   const [localSessions, setLocalSessions] = useState<GameSession[]>(() => loadLocalSessions());
+  const [localFriendsMap, setLocalFriendsMap] = useState<Record<string, FriendProfile[]>>(() =>
+    loadLocalFriendsMap()
+  );
 
   const [cloudProfiles, setCloudProfiles] = useState<StudentProfile[]>([]);
   const [cloudSessions, setCloudSessions] = useState<GameSession[]>([]);
@@ -209,6 +255,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   });
   const [notifications, setNotifications] = useState<UnlockNotification[]>([]);
   const migratedForUidRef = useRef<string | null>(null);
+  const anonAttemptedRef = useRef(false);
+  const urlInviteHandledRef = useRef(false);
 
   // Persist local guest state
   useEffect(() => {
@@ -227,7 +275,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [localSessions]);
 
-  // Listen to Firebase Auth
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(LOCAL_FRIENDS_KEY, JSON.stringify(localFriendsMap));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [localFriendsMap]);
+
+  // Listen to Firebase Auth (and silently try anonymous guest sync when not signed in)
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
@@ -238,6 +294,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCloudLeaderboard([]);
         setCloudLoaded(false);
         migratedForUidRef.current = null;
+        if (!anonAttemptedRef.current) {
+          anonAttemptedRef.current = true;
+          signInAnonymouslyQuietly();
+        }
       }
     });
     return () => unsub();
@@ -261,9 +321,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       (snapshot) => {
         const list: StudentProfile[] = snapshot.docs.map((d) => {
           const data = d.data();
+          const rawProfileId = String(data.profileId || d.id);
           const normalized = normalizeWeekRollover(
             {
-              profileId: String(data.profileId || d.id),
+              profileId: rawProfileId,
               ownerUid: String(data.ownerUid || user.uid),
               displayName: String(data.displayName || 'Student'),
               avatarId: String(data.avatarId || 'fox'),
@@ -272,6 +333,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               ),
               earnedBadges: Array.isArray(data.earnedBadges) ? data.earnedBadges : [],
               weeklyTrophies: Array.isArray(data.weeklyTrophies) ? data.weeklyTrophies : [],
+              friendCode: sanitizeFriendCode(
+                typeof data.friendCode === 'string' ? data.friendCode : undefined,
+                rawProfileId
+              ),
+              friendIds: Array.isArray(data.friendIds) ? data.friendIds.slice(0, 40) : [],
               totalPoints: Number(data.totalPoints || 0),
               weeklyPoints: Number(data.weeklyPoints || 0),
               currentWeekKey: String(data.currentWeekKey || currentWeekKey),
@@ -379,12 +445,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       (snapshot) => {
         const list: WeeklyLeaderboardEntry[] = snapshot.docs.map((d) => {
           const data = d.data();
+          const lbProfileId = String(data.profileId || '');
           return {
             entryId: String(data.entryId || d.id),
             ownerUid: String(data.ownerUid || ''),
-            profileId: String(data.profileId || ''),
+            profileId: lbProfileId,
             displayName: String(data.displayName || 'Student'),
             avatarId: String(data.avatarId || 'fox'),
+            friendCode: sanitizeFriendCode(
+              typeof data.friendCode === 'string' ? data.friendCode : undefined,
+              lbProfileId
+            ),
             weekKey: String(data.weekKey || currentWeekKey),
             weeklyPoints: Number(data.weeklyPoints || 0),
             totalPoints: Number(data.totalPoints || 0),
@@ -444,33 +515,126 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return source.filter((s) => s.profileId === activeProfile.profileId);
   }, [user, cloudLoaded, cloudSessions, localSessions, activeProfile.profileId]);
 
-  // Build unified leaderboard entries (cloud entries when signed in; local classroom entries when guest)
-  const leaderboardEntries = useMemo<WeeklyLeaderboardEntry[]>(() => {
-    if (user && cloudLoaded) {
-      return cloudLeaderboard;
+  const isGoogleUser = Boolean(user && !user.isAnonymous);
+
+  // Merge locally scanned QR friends with live cloud leaderboard / sibling profile updates
+  const friends = useMemo<FriendProfile[]>(() => {
+    const saved = localFriendsMap[activeProfile.profileId] || [];
+    const byId = new Map<string, FriendProfile>();
+
+    for (const f of saved) {
+      if (f.profileId && f.profileId !== activeProfile.profileId) {
+        byId.set(f.profileId, f);
+      }
     }
-    return localProfiles.map((p) => {
-      const accuracyPct =
-        p.totalAnswered > 0 ? Math.round((p.totalCorrect / p.totalAnswered) * 100) : 0;
-      return {
-        entryId: `${p.currentWeekKey}_${p.profileId}`,
-        ownerUid: p.ownerUid,
-        profileId: p.profileId,
-        displayName: p.displayName,
-        avatarId: p.avatarId,
-        weekKey: p.currentWeekKey,
-        weeklyPoints: p.weeklyPoints,
-        totalPoints: p.totalPoints,
-        bestStreak: p.bestStreak,
-        masteredCount: p.masteredCount,
-        accuracyPct,
-        gamesPlayed: p.gamesPlayed,
-        badgeCount: p.earnedBadges.length,
-        isPublic: true,
-        updatedAtMs: p.updatedAtMs,
-      };
-    });
-  }, [user, cloudLoaded, cloudLeaderboard, localProfiles]);
+
+    // Ensure any cloud-synced friendIds are represented if present in cloudLeaderboard or profiles
+    const friendIdSet = new Set<string>([
+      ...(activeProfile.friendIds || []),
+      ...saved.map((f) => f.profileId),
+    ]);
+
+    for (const fid of friendIdSet) {
+      if (!fid || fid === activeProfile.profileId) continue;
+
+      const cloudMatch =
+        cloudLeaderboard.find((e) => e.profileId === fid && e.weekKey === currentWeekKey) ||
+        cloudLeaderboard.find((e) => e.profileId === fid);
+      if (cloudMatch) {
+        const existingFriend = byId.get(fid);
+        byId.set(fid, {
+          profileId: fid,
+          friendCode: sanitizeFriendCode(cloudMatch.friendCode || existingFriend?.friendCode, fid),
+          displayName: cloudMatch.displayName,
+          avatarId: cloudMatch.avatarId,
+          weeklyPoints: cloudMatch.weekKey === currentWeekKey ? cloudMatch.weeklyPoints : 0,
+          totalPoints: cloudMatch.totalPoints,
+          masteredCount: cloudMatch.masteredCount,
+          bestStreak: cloudMatch.bestStreak,
+          weekKey: cloudMatch.weekKey,
+          addedAtMs: existingFriend?.addedAtMs || Date.now(),
+        });
+        continue;
+      }
+
+      const siblingMatch = profiles.find((p) => p.profileId === fid);
+      if (siblingMatch) {
+        const existingFriend = byId.get(fid);
+        byId.set(fid, {
+          profileId: fid,
+          friendCode: sanitizeFriendCode(siblingMatch.friendCode, fid),
+          displayName: siblingMatch.displayName,
+          avatarId: siblingMatch.avatarId,
+          weeklyPoints: siblingMatch.weeklyPoints,
+          totalPoints: siblingMatch.totalPoints,
+          masteredCount: siblingMatch.masteredCount,
+          bestStreak: siblingMatch.bestStreak,
+          weekKey: siblingMatch.currentWeekKey,
+          addedAtMs: existingFriend?.addedAtMs || Date.now(),
+        });
+      }
+    }
+
+    return Array.from(byId.values()).sort((a, b) => b.weeklyPoints - a.weeklyPoints);
+  }, [localFriendsMap, activeProfile.profileId, activeProfile.friendIds, cloudLeaderboard, profiles, currentWeekKey]);
+
+  // Build unified leaderboard entries (cloud entries when signed in + scanned QR friends so friends always show up!)
+  const leaderboardEntries = useMemo<WeeklyLeaderboardEntry[]>(() => {
+    const baseEntries: WeeklyLeaderboardEntry[] =
+      user && cloudLoaded
+        ? [...cloudLeaderboard]
+        : localProfiles.map((p) => {
+            const accuracyPct =
+              p.totalAnswered > 0 ? Math.round((p.totalCorrect / p.totalAnswered) * 100) : 0;
+            return {
+              entryId: `${p.currentWeekKey}_${p.profileId}`,
+              ownerUid: p.ownerUid,
+              profileId: p.profileId,
+              displayName: p.displayName,
+              avatarId: p.avatarId,
+              friendCode: sanitizeFriendCode(p.friendCode, p.profileId),
+              weekKey: p.currentWeekKey,
+              weeklyPoints: p.weeklyPoints,
+              totalPoints: p.totalPoints,
+              bestStreak: p.bestStreak,
+              masteredCount: p.masteredCount,
+              accuracyPct,
+              gamesPlayed: p.gamesPlayed,
+              badgeCount: p.earnedBadges.length,
+              isPublic: true,
+              updatedAtMs: p.updatedAtMs,
+            };
+          });
+
+    const existingWeekProfileIds = new Set(
+      baseEntries.filter((e) => e.weekKey === currentWeekKey).map((e) => e.profileId)
+    );
+
+    for (const friend of friends) {
+      if (!existingWeekProfileIds.has(friend.profileId)) {
+        baseEntries.push({
+          entryId: `${currentWeekKey}_${friend.profileId}`,
+          ownerUid: 'qr_friend',
+          profileId: friend.profileId,
+          displayName: friend.displayName,
+          avatarId: friend.avatarId,
+          friendCode: friend.friendCode,
+          weekKey: currentWeekKey,
+          weeklyPoints: friend.weekKey === currentWeekKey ? friend.weeklyPoints : 0,
+          totalPoints: friend.totalPoints,
+          bestStreak: friend.bestStreak,
+          masteredCount: friend.masteredCount,
+          accuracyPct: 0,
+          gamesPlayed: 0,
+          badgeCount: 0,
+          isPublic: true,
+          updatedAtMs: friend.addedAtMs,
+        });
+      }
+    }
+
+    return baseEntries;
+  }, [user, cloudLoaded, cloudLeaderboard, localProfiles, friends, currentWeekKey]);
 
   const queueNotifications = useCallback((items: UnlockNotification[]) => {
     if (items.length === 0) return;
@@ -641,6 +805,198 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [profiles.length, user, currentWeekKey]
   );
 
+  const persistFriendProfile = useCallback(
+    async (friend: FriendProfile): Promise<AddFriendResult> => {
+      if (friend.profileId === activeProfile.profileId) {
+        return { ok: false, error: 'នេះជាកូដ QR របស់អ្នកហើយ!' };
+      }
+
+      const existingList = localFriendsMap[activeProfile.profileId] || [];
+      const alreadyExisted = existingList.some((f) => f.profileId === friend.profileId);
+
+      const updatedFriendList = [
+        friend,
+        ...existingList.filter((f) => f.profileId !== friend.profileId),
+      ].slice(0, 40);
+
+      setLocalFriendsMap((prev) => ({
+        ...prev,
+        [activeProfile.profileId]: updatedFriendList,
+      }));
+
+      const nextFriendIds = Array.from(
+        new Set([...(activeProfile.friendIds || []), friend.profileId])
+      ).slice(0, 40);
+
+      const updatedProfile: StudentProfile = {
+        ...activeProfile,
+        friendCode: sanitizeFriendCode(activeProfile.friendCode, activeProfile.profileId),
+        friendIds: nextFriendIds,
+        updatedAtMs: Date.now(),
+      };
+
+      if (user) {
+        setCloudProfiles((prev) =>
+          prev.map((p) => (p.profileId === updatedProfile.profileId ? updatedProfile : p))
+        );
+        try {
+          await syncCloudProfileAndSession(user.uid, updatedProfile, null);
+        } catch {
+          // Local friend save already succeeded even if cloud sync is offline
+        }
+      } else {
+        setLocalProfiles((prev) =>
+          prev.map((p) => (p.profileId === updatedProfile.profileId ? updatedProfile : p))
+        );
+      }
+
+      queueNotifications([
+        {
+          id: `friend_${friend.profileId}_${Date.now()}`,
+          kind: 'friend',
+          title: alreadyExisted ? 'បានធ្វើបច្ចុប្បន្នភាពមិត្ត!' : 'បានបន្ថែមមិត្តភក្តិថ្មី!',
+          subtitle: friend.displayName,
+        },
+      ]);
+
+      return { ok: true, friend, alreadyExisted };
+    },
+    [activeProfile, localFriendsMap, user, queueNotifications]
+  );
+
+  const addFriendByCode = useCallback(
+    async (codeInput: string): Promise<AddFriendResult> => {
+      const code = extractPlainFriendCode(codeInput);
+      if (!code) {
+        return { ok: false, error: 'សូមវាយកូដមិត្តភក្តិ 6 តួអក្សរ ឬស្កេន QR។' };
+      }
+
+      const myCode = sanitizeFriendCode(activeProfile.friendCode, activeProfile.profileId);
+      if (code === myCode) {
+        return { ok: false, error: 'នេះជាកូដរបស់អ្នកហើយ!' };
+      }
+
+      // 1. Check cloud leaderboard by friendCode
+      const cloudMatch =
+        cloudLeaderboard.find(
+          (e) =>
+            sanitizeFriendCode(e.friendCode, e.profileId) === code &&
+            e.weekKey === currentWeekKey
+        ) ||
+        cloudLeaderboard.find((e) => sanitizeFriendCode(e.friendCode, e.profileId) === code);
+
+      if (cloudMatch) {
+        return persistFriendProfile({
+          profileId: cloudMatch.profileId,
+          friendCode: code,
+          displayName: cloudMatch.displayName,
+          avatarId: cloudMatch.avatarId,
+          weeklyPoints: cloudMatch.weekKey === currentWeekKey ? cloudMatch.weeklyPoints : 0,
+          totalPoints: cloudMatch.totalPoints,
+          masteredCount: cloudMatch.masteredCount,
+          bestStreak: cloudMatch.bestStreak,
+          weekKey: cloudMatch.weekKey,
+          addedAtMs: Date.now(),
+        });
+      }
+
+      // 2. Check other local profiles on this device
+      const localMatch = profiles.find(
+        (p) =>
+          p.profileId !== activeProfile.profileId &&
+          sanitizeFriendCode(p.friendCode, p.profileId) === code
+      );
+      if (localMatch) {
+        return persistFriendProfile({
+          profileId: localMatch.profileId,
+          friendCode: code,
+          displayName: localMatch.displayName,
+          avatarId: localMatch.avatarId,
+          weeklyPoints: localMatch.weeklyPoints,
+          totalPoints: localMatch.totalPoints,
+          masteredCount: localMatch.masteredCount,
+          bestStreak: localMatch.bestStreak,
+          weekKey: localMatch.currentWeekKey,
+          addedAtMs: Date.now(),
+        });
+      }
+
+      return {
+        ok: false,
+        error: 'រកមិនឃើញកូដនេះទេ។ សូមប្រើកាមេរ៉ាស្កេន QR របស់មិត្តភក្តិផ្ទាល់!',
+      };
+    },
+    [activeProfile, cloudLeaderboard, currentWeekKey, profiles, persistFriendProfile]
+  );
+
+  const addFriendFromQr = useCallback(
+    async (rawPayload: string): Promise<AddFriendResult> => {
+      const parsed = parseFriendQrPayload(rawPayload);
+      if (parsed) {
+        return persistFriendProfile(parsed);
+      }
+
+      const plainCode = extractPlainFriendCode(rawPayload);
+      if (plainCode) {
+        return addFriendByCode(plainCode);
+      }
+
+      return { ok: false, error: 'QR នេះមិនមែនជាកូដមិត្តភក្តិ TimesPop ទេ។' };
+    },
+    [persistFriendProfile, addFriendByCode]
+  );
+
+  const removeFriend = useCallback(
+    async (friendProfileId: string) => {
+      setLocalFriendsMap((prev) => ({
+        ...prev,
+        [activeProfile.profileId]: (prev[activeProfile.profileId] || []).filter(
+          (f) => f.profileId !== friendProfileId
+        ),
+      }));
+
+      const nextFriendIds = (activeProfile.friendIds || []).filter((id) => id !== friendProfileId);
+      const updatedProfile: StudentProfile = {
+        ...activeProfile,
+        friendCode: sanitizeFriendCode(activeProfile.friendCode, activeProfile.profileId),
+        friendIds: nextFriendIds,
+        updatedAtMs: Date.now(),
+      };
+
+      if (user) {
+        setCloudProfiles((prev) =>
+          prev.map((p) => (p.profileId === updatedProfile.profileId ? updatedProfile : p))
+        );
+        try {
+          await syncCloudProfileAndSession(user.uid, updatedProfile, null);
+        } catch {
+          // Local removal already applied
+        }
+      } else {
+        setLocalProfiles((prev) =>
+          prev.map((p) => (p.profileId === updatedProfile.profileId ? updatedProfile : p))
+        );
+      }
+    },
+    [activeProfile, user]
+  );
+
+  // Auto-accept friend QR invite links opened via phone camera or shared link (?tp_friend=...)
+  useEffect(() => {
+    if (urlInviteHandledRef.current || !activeProfile?.profileId) return;
+    try {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has('tp_friend')) return;
+      urlInviteHandledRef.current = true;
+      const fullHref = window.location.href;
+      url.searchParams.delete('tp_friend');
+      window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      void addFriendFromQr(fullHref);
+    } catch {
+      // Ignore invalid URL environments
+    }
+  }, [activeProfile?.profileId, addFriendFromQr]);
+
   const computeProjectedWeeklyRank = useCallback(
     (profileId: string, newWeeklyPoints: number): number => {
       const currentWeekRows = leaderboardEntries
@@ -780,6 +1136,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AppContextValue>(
     () => ({
       user,
+      isGoogleUser,
       authReady,
       isSyncing,
       syncError,
@@ -787,6 +1144,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       currentWeekKey,
       profiles,
       activeProfile,
+      friends,
       playerSetupDone,
       markPlayerSetupDone,
       sessions,
@@ -805,11 +1163,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       createStudentProfile,
       updateStudentIdentity,
       deleteStudentProfile,
+      addFriendFromQr,
+      addFriendByCode,
+      removeFriend,
       recordFlashcardAttempt,
       recordCompletedRound,
     }),
     [
       user,
+      isGoogleUser,
       authReady,
       isSyncing,
       syncError,
@@ -817,6 +1179,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       currentWeekKey,
       profiles,
       activeProfile,
+      friends,
       playerSetupDone,
       markPlayerSetupDone,
       sessions,
@@ -835,6 +1198,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       createStudentProfile,
       updateStudentIdentity,
       deleteStudentProfile,
+      addFriendFromQr,
+      addFriendByCode,
+      removeFriend,
       recordFlashcardAttempt,
       recordCompletedRound,
     ]

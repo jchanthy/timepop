@@ -1,5 +1,11 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInAnonymously,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
 import {
   doc,
   getDoc,
@@ -10,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { FactMasteryMap, GameSession, StudentProfile } from '../types';
+import { sanitizeFriendCode } from './friendQr';
 import { FACT_BY_KEY } from './mathData';
 
 const app = initializeApp(firebaseConfig);
@@ -86,6 +93,19 @@ export async function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);
 }
 
+/**
+ * Attempts silent Firebase Anonymous Sign-In so kids without Google accounts
+ * can still sync live friend scores if Anonymous Auth is enabled in Firebase Console.
+ * Fails quietly if Anonymous Auth is disabled so local QR friend mode stays seamless.
+ */
+export async function signInAnonymouslyQuietly() {
+  try {
+    return await signInAnonymously(auth);
+  } catch {
+    return null;
+  }
+}
+
 export async function signOutAccount() {
   return signOut(auth);
 }
@@ -140,6 +160,17 @@ function sanitizeFactMastery(map: FactMasteryMap): FactMasteryMap {
   return out;
 }
 
+function sanitizeFriendIdList(items: string[] | undefined): string[] {
+  if (!Array.isArray(items)) return [];
+  return Array.from(
+    new Set(
+      items
+        .map((s) => String(s).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64))
+        .filter((s) => s.length >= 1)
+    )
+  ).slice(0, 40);
+}
+
 function buildSanitizedLeaderboardFields(profile: StudentProfile, ownerUid: string) {
   const totalAnswered = clamp(profile.totalAnswered, 0, 1000000);
   const totalCorrect = clamp(profile.totalCorrect, 0, totalAnswered);
@@ -154,6 +185,7 @@ function buildSanitizedLeaderboardFields(profile: StudentProfile, ownerUid: stri
     profileId,
     displayName: sanitizeDisplayName(profile.displayName),
     avatarId: sanitizeAvatarId(profile.avatarId),
+    friendCode: sanitizeFriendCode(profile.friendCode, profileId),
     weekKey,
     weeklyPoints: clamp(profile.weeklyPoints, 0, 1000000),
     totalPoints: clamp(profile.totalPoints, 0, 10000000),
@@ -183,6 +215,8 @@ export async function createCloudStudentProfile(
     unlockedAvatars: sanitizeStringList(profile.unlockedAvatars, 12, 1),
     earnedBadges: sanitizeStringList(profile.earnedBadges, 24, 0),
     weeklyTrophies: sanitizeStringList(profile.weeklyTrophies, 32, 0),
+    friendCode: sanitizeFriendCode(profile.friendCode, profileId),
+    friendIds: sanitizeFriendIdList(profile.friendIds),
     totalPoints: clamp(profile.totalPoints, 0, 10000000),
     weeklyPoints: clamp(profile.weeklyPoints, 0, 1000000),
     currentWeekKey: profile.currentWeekKey,
@@ -246,6 +280,8 @@ export async function syncCloudProfileAndSession(
     unlockedAvatars: sanitizeStringList(profile.unlockedAvatars, 12, 1),
     earnedBadges: sanitizeStringList(profile.earnedBadges, 24, 0),
     weeklyTrophies: sanitizeStringList(profile.weeklyTrophies, 32, 0),
+    friendCode: sanitizeFriendCode(profile.friendCode, profileId),
+    friendIds: sanitizeFriendIdList(profile.friendIds),
     totalPoints: clamp(profile.totalPoints, 0, 10000000),
     weeklyPoints: clamp(profile.weeklyPoints, 0, 1000000),
     currentWeekKey: profile.currentWeekKey,
@@ -275,6 +311,7 @@ export async function syncCloudProfileAndSession(
     batch.update(lbRef, {
       displayName: lbFields.displayName,
       avatarId: lbFields.avatarId,
+      friendCode: lbFields.friendCode,
       weeklyPoints: lbFields.weeklyPoints,
       totalPoints: lbFields.totalPoints,
       bestStreak: lbFields.bestStreak,

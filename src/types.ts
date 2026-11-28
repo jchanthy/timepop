@@ -44,6 +44,8 @@ export interface StudentProfile {
   unlockedAvatars: string[];
   earnedBadges: string[];
   weeklyTrophies: string[];
+  friendCode?: string;
+  friendIds?: string[];
   totalPoints: number;
   weeklyPoints: number;
   currentWeekKey: string;
@@ -55,6 +57,19 @@ export interface StudentProfile {
   factMastery: FactMasteryMap;
   createdAtMs?: number;
   updatedAtMs?: number;
+}
+
+export interface FriendProfile {
+  profileId: string;
+  friendCode: string;
+  displayName: string;
+  avatarId: string;
+  weeklyPoints: number;
+  totalPoints: number;
+  masteredCount: number;
+  bestStreak: number;
+  weekKey: string;
+  addedAtMs: number;
 }
 
 export interface GameSession {
@@ -78,6 +93,7 @@ export interface WeeklyLeaderboardEntry {
   profileId: string;
   displayName: string;
   avatarId: string;
+  friendCode?: string;
   weekKey: string;
   weeklyPoints: number;
   totalPoints: number;
@@ -108,7 +124,7 @@ export interface CompletedRoundPayload {
 
 export interface UnlockNotification {
   id: string;
-  kind: 'badge' | 'avatar' | 'trophy';
+  kind: 'badge' | 'avatar' | 'trophy' | 'friend';
   title: string;
   subtitle: string;
 }
