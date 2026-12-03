@@ -1059,21 +1059,22 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
         </div>
       ) : (
         /* Active Arena: Colorful Memory Match Board */
-        <div className="bg-white border-2 border-emerald-200 rounded-3xl p-3.5 sm:p-6 shadow-xs">
+        <div className="bg-white border-2 border-emerald-200 rounded-3xl p-2.5 sm:p-6 shadow-xs">
           <div
-            className={`grid gap-2.5 sm:gap-3 ${
+            className={`grid gap-2 sm:gap-3 ${
               memoryPairCount === 8 ? 'grid-cols-4' : 'grid-cols-3 sm:grid-cols-4'
             }`}
           >
             {memoryTiles.map((tile) => {
               const isOpen = tile.matched || openTileIds.includes(tile.uid);
+              const eqParts = tile.kind === 'equation' ? tile.pairKey.split('x') : null;
               return (
                 <button
                   key={tile.uid}
                   type="button"
                   disabled={tile.matched || memoryLocked}
                   onClick={() => handleMemoryFlip(tile.uid)}
-                  className={`min-h-[84px] sm:min-h-[108px] rounded-2xl border-2 border-b-[5px] flex flex-col items-center justify-center p-1.5 sm:p-2 transition-all active:translate-y-0.5 cursor-pointer select-none ${
+                  className={`min-h-[82px] sm:min-h-[108px] rounded-2xl border-2 border-b-[5px] flex flex-col items-center justify-center px-1 py-1.5 sm:p-2 transition-all active:translate-y-0.5 cursor-pointer select-none ${
                     tile.matched
                       ? 'bg-emerald-100 border-emerald-400 border-b-emerald-500 text-emerald-900'
                       : isOpen
@@ -1086,11 +1087,19 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
                   {isOpen ? (
                     <>
                       {tile.matched && (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 mb-0.5" />
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 mb-0.5 shrink-0" />
                       )}
-                      <span className="font-display text-xl sm:text-2xl font-extrabold tabular-nums">
-                        {tile.label}
-                      </span>
+                      {eqParts && eqParts.length === 2 ? (
+                        <span className="inline-flex items-center justify-center gap-0.5 sm:gap-1 font-display text-lg sm:text-2xl font-extrabold tabular-nums whitespace-nowrap leading-none">
+                          <span>{eqParts[0]}</span>
+                          <span className="opacity-75">×</span>
+                          <span>{eqParts[1]}</span>
+                        </span>
+                      ) : (
+                        <span className="font-display text-xl sm:text-2xl font-extrabold tabular-nums whitespace-nowrap leading-none">
+                          {tile.label}
+                        </span>
+                      )}
                     </>
                   ) : (
                     <Star className="w-8 h-8 text-amber-300 fill-amber-300" />
