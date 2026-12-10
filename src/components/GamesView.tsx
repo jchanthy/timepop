@@ -24,6 +24,7 @@ import {
   shuffleArray,
   TABLES,
 } from '../lib/mathData';
+import { launchFireworks } from '../lib/fireworks';
 import {
   playCardFlip,
   playComboMilestone,
@@ -181,6 +182,9 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
       const durationSec = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
 
       playFanfare();
+      if (finalCorrect > 0) {
+        launchFireworks('grand');
+      }
       const newlyUnlocked = await recordCompletedRound({
         mode: selectedMode,
         tableScope,
@@ -357,10 +361,13 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
       });
 
       if (isCorrect) {
-        if (nextStreak === 3 || nextStreak === 6 || nextStreak === 10) {
+        const isCombo = nextStreak === 3 || nextStreak === 6 || nextStreak === 10;
+        if (isCombo) {
           playComboMilestone();
+          launchFireworks('combo');
         } else {
           playCorrectSound(nextStreak);
+          launchFireworks('normal');
         }
       } else if (selectedMode === 'streak_challenge') {
         playHeartLost();
@@ -464,10 +471,13 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
       setFactResults(nextResults);
 
       if (isMatch) {
-        if (nextStreak === 3 || nextStreak === 6) {
+        const isCombo = nextStreak === 3 || nextStreak === 6;
+        if (isCombo) {
           playComboMilestone();
+          launchFireworks('combo');
         } else {
           playMemoryMatch(nextStreak);
+          launchFireworks('normal');
         }
         const nextMatched = memoryMatchedPairs + 1;
         setMemoryMatchedPairs(nextMatched);

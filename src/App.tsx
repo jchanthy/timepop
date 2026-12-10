@@ -3,6 +3,7 @@ import { Award, BarChart3, BookOpen, Gamepad2, QrCode, Trophy, Users, X } from '
 import { AppProvider, useApp } from './context/AppContext';
 import { AvatarBadge } from './components/AvatarBadge';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { FireworksOverlay } from './components/FireworksOverlay';
 import { FriendsModalTab, FriendsQrModal } from './components/FriendsQrModal';
 import { GamesView } from './components/GamesView';
 import { LeaderboardView } from './components/LeaderboardView';
@@ -316,6 +317,8 @@ function TimesPopShell() {
         onClose={() => setFriendsModalOpen(false)}
         onPlayGames={() => setActiveTab('games')}
       />
+
+      <FireworksOverlay />
     </div>
   );
 }

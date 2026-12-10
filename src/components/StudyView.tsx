@@ -23,6 +23,7 @@ import {
   shuffleArray,
   TABLES,
 } from '../lib/mathData';
+import { launchFireworks } from '../lib/fireworks';
 import {
   playCardFlip,
   playComboMilestone,
@@ -187,8 +188,10 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
         const nextKnown = sessionKnownCount + 1;
         if (nextKnown % 5 === 0) {
           playComboMilestone();
+          launchFireworks('combo');
         } else {
           playCorrectSound(nextKnown);
+          launchFireworks('normal');
         }
         setSessionKnownCount(nextKnown);
       } else {

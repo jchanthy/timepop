@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Music, Volume2, VolumeX, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { launchFireworks } from '../lib/fireworks';
 import {
   playCorrectSound,
   playWrongSound,
@@ -159,6 +160,7 @@ export function SoundControlsPopover() {
           onClick={() => {
             if (muted) toggleMuted();
             playCorrectSound(3);
+            launchFireworks('normal');
           }}
           className={`inline-flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white font-display font-extrabold hover:bg-emerald-600 active:translate-y-0.5 transition-all cursor-pointer whitespace-nowrap ${
             isMobileSheet ? 'min-h-[50px] text-sm px-3' : 'py-2.5 px-2.5 text-xs'
