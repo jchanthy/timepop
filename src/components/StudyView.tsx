@@ -441,9 +441,9 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                     </div>
 
                     <div className="flex flex-col items-center justify-center my-auto py-2">
-                      <div className="font-display text-6xl sm:text-7xl md:text-8xl font-extrabold text-slate-900 tracking-tight tabular-nums">
+                      <div className="font-display text-[clamp(3rem,14vw,5.5rem)] leading-none font-extrabold text-slate-900 tracking-tight tabular-nums whitespace-nowrap">
                         {currentCard.a} <span className={cardTheme.accent}>×</span> {currentCard.b}
-                        <span className="text-slate-300 ml-2.5 sm:ml-3">= ?</span>
+                        <span className="text-slate-300 ml-2 sm:ml-3">= ?</span>
                       </div>
 
                       {showArrayHelper && (
@@ -487,7 +487,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                     </div>
 
                     <div className="flex flex-col items-center justify-center my-auto py-3 text-center">
-                      <div className="font-display text-6xl sm:text-7xl md:text-8xl font-extrabold text-slate-900 tracking-tight tabular-nums">
+                      <div className="font-display text-[clamp(2.5rem,11.5vw,5.25rem)] leading-none font-extrabold text-slate-900 tracking-tight tabular-nums whitespace-nowrap">
                         {currentCard.a} <span className="text-slate-300">×</span> {currentCard.b}{' '}
                         <span className="text-slate-300">=</span>{' '}
                         <span className="text-emerald-600">{currentCard.product}</span>
@@ -563,50 +563,86 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
               </div>
             </div>
 
-            {/* Right Zone: Colorful Table Progress Bars */}
-            <aside className="lg:col-span-4 bg-white border-2 border-sky-100 rounded-3xl p-5 space-y-3.5">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-extrabold text-slate-900">
+            {/* Right Zone: Giant Colorful Table Number Grid */}
+            <aside className="lg:col-span-4 bg-white border-2 border-sky-100 rounded-3xl p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-3xl font-extrabold text-slate-900 tracking-tight">
                   2× – 9×
                 </h2>
-                <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-amber-600 tabular-nums">
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-amber-50 border-2 border-amber-200 text-lg font-mono font-extrabold text-amber-700 tabular-nums">
+                  <Star className="w-5 h-5 fill-amber-400 text-amber-500" />
                   {activeProfile.masteredCount}/72
                 </span>
               </div>
 
-              <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-3">
                 {tableStats.map((stat) => {
                   const pct = Math.round((stat.mastered / stat.total) * 100);
                   const isSelected = tableScope === String(stat.table);
                   const tColor = TABLE_THEME[stat.table] ?? TABLE_THEME[2];
+                  const isLightSelected = isSelected && stat.table === 4;
+
                   return (
                     <button
                       key={stat.table}
                       type="button"
                       onClick={() => handleSelectScope(String(stat.table) as TableScope)}
-                      className={`w-full text-left p-2.5 rounded-2xl border-2 transition-colors cursor-pointer ${
+                      className={`w-full min-h-[118px] p-3.5 rounded-3xl border-2 transition-all active:translate-y-0.5 cursor-pointer flex flex-col items-center justify-between gap-2 ${
                         isSelected
-                          ? 'bg-sky-50 border-sky-300'
-                          : 'bg-slate-50/70 border-transparent hover:border-sky-200'
+                          ? `${tColor.chip} border-b-[6px] shadow-md`
+                          : `bg-slate-50/60 ${tColor.border} border-b-[5px] hover:bg-white`
                       }`}
                     >
-                      <div className="flex items-center justify-between text-sm mb-1.5">
-                        <span className={`font-display font-extrabold text-base ${tColor.accent}`}>
-                          {stat.table}×
-                        </span>
-                        <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-slate-600 tabular-nums">
-                          {stat.mastered === 9 && (
-                            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-                          )}
-                          {stat.mastered}/9
-                        </span>
-                      </div>
-                      <div className="w-full h-2.5 rounded-full bg-slate-200/80 overflow-hidden">
+                      <span
+                        className={`font-display font-extrabold text-[clamp(3.25rem,14vw,4rem)] leading-none tracking-tight tabular-nums pt-0.5 ${
+                          isSelected ? '' : tColor.accent
+                        }`}
+                      >
+                        {stat.table}×
+                      </span>
+
+                      <div className="w-full space-y-1.5">
                         <div
-                          className={`h-full rounded-full transition-all duration-300 ${tColor.bar}`}
-                          style={{ width: `${pct}%` }}
-                        />
+                          className={`flex items-center justify-center gap-1 font-mono text-base sm:text-lg font-extrabold leading-none tabular-nums ${
+                            isSelected
+                              ? isLightSelected
+                                ? 'text-slate-900'
+                                : 'text-white/95'
+                              : 'text-slate-700'
+                          }`}
+                        >
+                          {stat.mastered === 9 && (
+                            <Star
+                              className={`w-4 h-4 shrink-0 ${
+                                isSelected && !isLightSelected
+                                  ? 'fill-amber-300 text-amber-200'
+                                  : 'fill-amber-400 text-amber-500'
+                              }`}
+                            />
+                          )}
+                          <span>{stat.mastered}/9</span>
+                        </div>
+
+                        <div
+                          className={`w-full h-3 rounded-full overflow-hidden ${
+                            isSelected
+                              ? isLightSelected
+                                ? 'bg-amber-950/20'
+                                : 'bg-white/30'
+                              : 'bg-slate-200/90'
+                          }`}
+                        >
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              isSelected
+                                ? isLightSelected
+                                  ? 'bg-slate-900'
+                                  : 'bg-white'
+                                : tColor.bar
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
                       </div>
                     </button>
                   );
@@ -616,7 +652,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
               <button
                 type="button"
                 onClick={() => onLaunchGame(tableScope)}
-                className="w-full min-h-[50px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 font-display text-base font-extrabold hover:bg-amber-300 active:translate-y-0.5 transition-all cursor-pointer"
+                className="w-full min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 font-display text-lg font-extrabold hover:bg-amber-300 active:translate-y-0.5 transition-all cursor-pointer"
               >
                 <Gamepad2 className="w-5 h-5" />
                 លេងហ្គេម
@@ -626,9 +662,9 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
         </>
       ) : (
         /* Full 2x1=2 to 9x9=81 Colorful Number Wall */
-        <div className="space-y-4">
+        <div className="space-y-2.5 sm:space-y-4">
           {/* Rainbow Number Selector Row for Table View */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-0.5">
             <button
               type="button"
               onClick={() => {
@@ -636,7 +672,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                 playCardFlip();
               }}
               aria-pressed={wallTable === 'all'}
-              className={`min-h-[44px] min-w-[48px] px-4 py-2 rounded-2xl text-sm sm:text-base font-display font-extrabold transition-all whitespace-nowrap shrink-0 cursor-pointer border-2 ${
+              className={`min-h-[42px] sm:min-h-[48px] min-w-[52px] px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-2xl text-sm sm:text-lg font-display font-extrabold transition-all whitespace-nowrap shrink-0 cursor-pointer border-2 ${
                 wallTable === 'all'
                   ? 'bg-sky-600 border-sky-800 border-b-4 text-white'
                   : 'bg-white text-slate-700 border-sky-100 hover:border-sky-300 hover:bg-sky-50'
@@ -659,7 +695,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                     playCardFlip();
                   }}
                   aria-pressed={active}
-                  className={`min-h-[44px] min-w-[48px] px-4 py-2 rounded-2xl text-sm sm:text-base font-display font-extrabold transition-all whitespace-nowrap shrink-0 cursor-pointer border-2 ${
+                  className={`min-h-[42px] sm:min-h-[48px] min-w-[50px] sm:min-w-[56px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl text-base sm:text-xl font-display font-extrabold transition-all whitespace-nowrap shrink-0 cursor-pointer border-2 tabular-nums ${
                     active
                       ? activeChip
                       : 'bg-white text-slate-700 border-sky-100 hover:border-sky-300 hover:bg-sky-50'
@@ -693,7 +729,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                 setWallHideAnswers((v) => !v);
                 setRevealedWallKeys({});
               }}
-              className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 hover:bg-sky-100 text-[11px] font-bold text-sky-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 hover:bg-sky-100 text-[11px] font-bold text-sky-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               {wallHideAnswers ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
               {wallHideAnswers ? 'បង្ហាញ' : 'លាក់'}
@@ -703,35 +739,36 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
           <div
             className={
               wallTable === 'all'
-                ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'
-                : 'max-w-lg mx-auto'
+                ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5'
+                : 'max-w-xl mx-auto'
             }
           >
             {(wallTable === 'all' ? TABLES : [wallTable]).map((table) => {
               const stat = getTableMasteryStats(activeProfile.factMastery, table);
               const tColor = TABLE_THEME[table] ?? TABLE_THEME[2];
+              const isSingle = wallTable !== 'all';
               return (
                 <div
                   key={table}
-                  className={`bg-white border-2 border-sky-100 rounded-3xl space-y-2.5 ${
-                    wallTable === 'all' ? 'p-4' : 'p-5 sm:p-6'
+                  className={`bg-white border-2 ${tColor.border} border-b-[5px] rounded-3xl shadow-xs ${
+                    isSingle ? 'p-3 sm:p-6 space-y-2 sm:space-y-3' : 'p-3.5 sm:p-5 space-y-2.5 sm:space-y-3'
                   }`}
                 >
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                  <div className="flex items-center justify-between pb-1.5 sm:pb-2.5 border-b-2 border-slate-100">
                     <h3
-                      className={`font-display font-extrabold ${tColor.accent} ${
-                        wallTable === 'all' ? 'text-xl' : 'text-2xl sm:text-3xl'
+                      className={`font-display font-extrabold leading-none tabular-nums ${tColor.accent} ${
+                        isSingle ? 'text-3xl sm:text-5xl' : 'text-3xl sm:text-4xl'
                       }`}
                     >
                       {table}×
                     </h3>
-                    <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-slate-600 tabular-nums">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                    <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-xl bg-amber-50 border border-amber-200 text-sm sm:text-base font-mono font-extrabold text-amber-700 tabular-nums">
+                      <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
                       {stat.mastered}/9
                     </span>
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div className={isSingle ? 'space-y-1.5 sm:space-y-2.5' : 'space-y-1.5 sm:space-y-2'}>
                     {ALL_FACTS.filter((f) => f.a === table).map((fact) => {
                       const m = getFactMastery(activeProfile.factMastery, fact.key);
                       const isRevealed = !wallHideAnswers || revealedWallKeys[fact.key];
@@ -740,7 +777,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                           ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
                           : m.l === 1
                             ? 'bg-amber-50 border-amber-300 text-amber-950'
-                            : 'bg-slate-50 border-slate-200/80 text-slate-800';
+                            : 'bg-slate-50 border-slate-200 text-slate-900';
 
                       return (
                         <button
@@ -765,16 +802,27 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                               setViewMode('cards');
                             }
                           }}
-                          className={`w-full min-h-[42px] flex items-center justify-between px-3.5 py-2 rounded-xl border text-base font-mono font-bold tabular-nums hover:border-sky-400 transition-colors cursor-pointer ${cellStyle}`}
+                          className={`relative w-full flex items-center justify-center rounded-2xl border-2 font-display font-extrabold tabular-nums hover:border-sky-400 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap leading-none ${
+                            isSingle
+                              ? 'min-h-[46px] sm:min-h-[64px] px-3 sm:px-6 py-1.5 sm:py-3 text-[clamp(2.2rem,10vw,3.25rem)]'
+                              : 'min-h-[46px] sm:min-h-[56px] px-3 sm:px-4 py-1.5 sm:py-2.5 text-[clamp(2rem,9vw,2.35rem)]'
+                          } ${cellStyle}`}
                         >
-                          <span>
-                            {fact.a} × {fact.b} ={' '}
+                          <span className="inline-flex items-baseline gap-2 sm:gap-2.5">
+                            <span>{fact.a}</span>
+                            <span className="opacity-45 text-[0.8em]">×</span>
+                            <span>{fact.b}</span>
+                            <span className="opacity-45 text-[0.8em]">=</span>
                             <span className={isRevealed ? tColor.accent : 'text-slate-400'}>
                               {isRevealed ? fact.product : '?'}
                             </span>
                           </span>
                           {m.l === 2 && (
-                            <Star className="w-4 h-4 fill-amber-400 text-amber-500 shrink-0" />
+                            <Star
+                              className={`absolute right-3 sm:right-4 fill-amber-400 text-amber-500 shrink-0 ${
+                                isSingle ? 'w-6 h-6 sm:w-7 sm:h-7' : 'w-5 h-5 sm:w-6 sm:h-6'
+                              }`}
+                            />
                           )}
                         </button>
                       );
