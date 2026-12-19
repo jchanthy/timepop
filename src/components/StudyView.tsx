@@ -153,6 +153,22 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
     [activeProfile.factMastery, isShuffled]
   );
 
+  const handleOpenTableFromCard = useCallback(
+    (table: number) => {
+      const nextScope = String(table) as TableScope;
+      const ordered = filterFactsByScope(nextScope, activeProfile.factMastery);
+      setTableScope(nextScope);
+      setDeck(isShuffled ? shuffleArray(ordered) : ordered);
+      setCardIndex(0);
+      setIsFlipped(false);
+      setWallTable(table);
+      setViewMode('wall');
+      playCardFlip();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [activeProfile.factMastery, isShuffled]
+  );
+
   const currentCard = deck[cardIndex] ?? deck[0] ?? ALL_FACTS[0];
   const currentMastery = getFactMastery(activeProfile.factMastery, currentCard.key);
   const cardTheme = TABLE_THEME[currentCard.a] ?? TABLE_THEME[2];
@@ -586,7 +602,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                     <button
                       key={stat.table}
                       type="button"
-                      onClick={() => handleSelectScope(String(stat.table) as TableScope)}
+                      onClick={() => handleOpenTableFromCard(stat.table)}
                       className={`w-full min-h-[118px] p-3.5 rounded-3xl border-2 transition-all active:translate-y-0.5 cursor-pointer flex flex-col items-center justify-between gap-2 ${
                         isSelected
                           ? `${tColor.chip} border-b-[6px] shadow-md`

@@ -1,6 +1,11 @@
 export type NavTab = 'study' | 'games' | 'progress' | 'leaderboard' | 'rewards';
 
-export type GameMode = 'flashcards' | 'speed_quiz' | 'memory_match' | 'streak_challenge';
+export type GameMode =
+  | 'flashcards'
+  | 'speed_quiz'
+  | 'memory_match'
+  | 'streak_challenge'
+  | 'number_drop';
 
 export type TableScope =
   | 'all'

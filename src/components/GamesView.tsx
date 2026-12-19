@@ -3,6 +3,7 @@ import {
   Award,
   CheckCircle2,
   Clock,
+  CloudRain,
   Flame,
   Grid,
   Heart,
@@ -44,10 +45,11 @@ import {
   UnlockNotification,
 } from '../types';
 import { AvatarBadge } from './AvatarBadge';
+import { NumberDropGame } from './NumberDropGame';
 import { PreGamePlayerSheet } from './PreGamePlayerSheet';
 import { SoundControlsPopover } from './SoundControlsPopover';
 
-type PlayableMode = 'speed_quiz' | 'memory_match' | 'streak_challenge';
+type PlayableMode = 'speed_quiz' | 'memory_match' | 'streak_challenge' | 'number_drop';
 type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'ROUND_SUMMARY';
 
 interface MemoryCardTile {
@@ -80,6 +82,7 @@ const GAME_IMAGES = {
   speed_quiz: '/src/assets/images/game_speed_quiz_1795798096123.jpg',
   memory_match: '/src/assets/images/game_memory_match_1795798097311.jpg',
   streak_challenge: '/src/assets/images/game_streak_challenge_1795798096712.jpg',
+  number_drop: '/src/assets/images/game_number_drop_1797662783887.jpg',
 } as const;
 
 const CHOICE_BTN_PALETTE = [
@@ -126,6 +129,10 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
   const [memoryLocked, setMemoryLocked] = useState(false);
   const [memoryElapsed, setMemoryElapsed] = useState(0);
   const [memoryMatchedPairs, setMemoryMatchedPairs] = useState(0);
+
+  // Number Drop state
+  const [numberDropKey, setNumberDropKey] = useState(0);
+  const [numberDropFinishSignal, setNumberDropFinishSignal] = useState(0);
 
   // Summary state
   const [summary, setSummary] = useState<RoundSummaryData | null>(null);
@@ -247,6 +254,9 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
         const first = initialPool[Math.floor(Math.random() * initialPool.length)] ?? ALL_FACTS[0];
         setCurrentFact(first);
         setChoices(generateAnswerChoices(first.a, first.b));
+      } else if (mode === 'number_drop') {
+        setHearts(3);
+        setNumberDropKey((k) => k + 1);
       } else {
         // Memory Match: pick unique products so every pair is unambiguous!
         const shuffledPool = shuffleArray(scopedFacts.length >= memoryPairCount ? scopedFacts : ALL_FACTS);
@@ -420,7 +430,9 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
 
   // Keyboard shortcuts 1-4 for Speed Quiz and Streak Challenge
   useEffect(() => {
-    if (screen !== 'PLAYING' || selectedMode === 'memory_match') return;
+    if (screen !== 'PLAYING' || selectedMode === 'memory_match' || selectedMode === 'number_drop') {
+      return;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       const idx = ['1', '2', '3', '4'].indexOf(e.key);
       if (idx >= 0 && choices[idx] !== undefined) {
@@ -622,8 +634,61 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
           </div>
         </section>
 
-        {/* Three Illustrated Kid Game Cards */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 items-stretch">
+        {/* Four Illustrated Kid Game Cards */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 items-stretch">
+          {/* Mode 0: Number Drop (Falling Answers) */}
+          <div className="bg-white border-2 border-cyan-200 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xs">
+            <div>
+              <div className="aspect-[4/3] w-full bg-sky-100 overflow-hidden relative">
+                {!imgFailed.number_drop ? (
+                  <img
+                    src={GAME_IMAGES.number_drop}
+                    alt="ទម្លាក់លេខ"
+                    referrerPolicy="no-referrer"
+                    onError={() => setImgFailed((prev) => ({ ...prev, number_drop: true }))}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-cyan-100 text-cyan-600">
+                    <CloudRain className="w-16 h-16" />
+                  </div>
+                )}
+              </div>
+
+              <div className="p-4 sm:p-5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-2xl font-extrabold text-slate-900">
+                    ទម្លាក់លេខ
+                  </h2>
+                  <CloudRain className="w-6 h-6 text-cyan-500 shrink-0" />
+                </div>
+
+                <div className="flex items-center gap-3 text-xs font-mono font-bold tabular-nums">
+                  <span className="inline-flex items-center gap-1 text-rose-500">
+                    <Heart className="w-4 h-4 fill-rose-500" />
+                    <Heart className="w-4 h-4 fill-rose-500" />
+                    <Heart className="w-4 h-4 fill-rose-500" />
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-amber-600">
+                    <Flame className="w-4 h-4" />
+                    ×4
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-4 sm:px-5 pb-4 sm:pb-5">
+              <button
+                type="button"
+                onClick={() => handleRequestPlay('number_drop')}
+                className="w-full min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-cyan-500 border-b-4 border-cyan-700 text-white font-display text-lg font-extrabold hover:bg-cyan-600 active:translate-y-0.5 transition-all cursor-pointer"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                លេង
+              </button>
+            </div>
+          </div>
+
           {/* Mode 1: Speed Quiz */}
           <div className="bg-white border-2 border-sky-200 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xs">
             <div>
@@ -956,7 +1021,7 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
               </span>
             )}
 
-            {selectedMode === 'streak_challenge' && (
+            {(selectedMode === 'streak_challenge' || selectedMode === 'number_drop') && (
               <div className="flex items-center gap-1" aria-label={`${hearts} of 3 hearts`}>
                 {[1, 2, 3].map((h) => (
                   <Heart
@@ -976,7 +1041,11 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
               type="button"
               onClick={() => {
                 if (totalCount > 0) {
-                  finishRound();
+                  if (selectedMode === 'number_drop') {
+                    setNumberDropFinishSignal((s) => s + 1);
+                  } else {
+                    finishRound();
+                  }
                 } else {
                   setScreen('TITLE_MENU');
                 }
@@ -1001,8 +1070,22 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
         </div>
       )}
 
-      {/* Active Arena: Speed Quiz OR Streak Climb */}
-      {selectedMode !== 'memory_match' ? (
+      {/* Active Arena */}
+      {selectedMode === 'number_drop' ? (
+        <NumberDropGame
+          key={numberDropKey}
+          scopedFacts={scopedFacts}
+          tableScope={tableScope}
+          finishSignal={numberDropFinishSignal}
+          onMetricsChange={({ score: s, streak: st, hearts: h, totalCount: tc }) => {
+            setScore(s);
+            setStreak(st);
+            setHearts(h);
+            setTotalCount(tc);
+          }}
+          onFinishRound={(result) => finishRound(result)}
+        />
+      ) : selectedMode !== 'memory_match' ? (
         <div className="classroom-grid-bg border-2 border-sky-200 border-b-[6px] border-b-sky-300 rounded-3xl p-5 sm:p-10 space-y-6 sm:space-y-8">
           <div className="text-center space-y-2">
             <div className="font-mono text-xs font-bold text-sky-700 tabular-nums">

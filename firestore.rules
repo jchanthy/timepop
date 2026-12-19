@@ -105,7 +105,7 @@ service cloud.firestore {
         && isValidId(data.sessionId) && data.sessionId.size() <= 64
         && isValidId(data.ownerUid) && data.ownerUid == request.auth.uid
         && isValidId(data.profileId) && data.profileId.size() <= 64
-        && data.mode is string && data.mode in ['flashcards', 'speed_quiz', 'memory_match', 'streak_challenge']
+        && data.mode is string && data.mode in ['flashcards', 'speed_quiz', 'memory_match', 'streak_challenge', 'number_drop']
         && data.tableScope is string && data.tableScope.size() >= 1 && data.tableScope.size() <= 12
         && data.tableScope.matches('^(all|easy|tricky|weak|[2-9])$')
         && data.score is number && data.score >= 0 && data.score <= 100000

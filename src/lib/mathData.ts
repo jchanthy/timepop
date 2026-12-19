@@ -161,6 +161,44 @@ export function generateAnswerChoices(a: number, b: number): number[] {
   return shuffleArray(Array.from(candidates));
 }
 
+export function generateDropChoices(a: number, b: number, count = 6): number[] {
+  const correct = a * b;
+  const candidates = new Set<number>([correct]);
+
+  const plausibleOffsets = [
+    a * (b + 1),
+    a * Math.max(1, b - 1),
+    (a + 1) * b,
+    Math.max(2, a - 1) * b,
+    a * (b + 2),
+    a * Math.max(1, b - 2),
+    correct + a,
+    correct - a,
+    correct + b,
+    correct - b,
+    correct + 2,
+    correct - 2,
+    correct + 4,
+    correct - 4,
+    correct + 10,
+    correct - 10,
+  ].filter((n) => n >= 2 && n <= 81 && n !== correct);
+
+  const shuffled = shuffleArray(plausibleOffsets);
+  for (const val of shuffled) {
+    if (candidates.size >= count) break;
+    candidates.add(val);
+  }
+
+  let fallback = 2;
+  while (candidates.size < count) {
+    if (fallback !== correct && fallback <= 81) candidates.add(fallback);
+    fallback += 3;
+  }
+
+  return shuffleArray(Array.from(candidates));
+}
+
 /**
  * Returns ISO-8601 week key formatted as YYYY-Www (e.g. "2026-W48").
  */
@@ -218,6 +256,8 @@ export function formatGameModeLabel(mode: string): string {
       return 'ផ្គូផ្គងប័ណ្ណ';
     case 'streak_challenge':
       return 'ឆ្លើយជាប់គ្នា';
+    case 'number_drop':
+      return 'ទម្លាក់លេខ';
     default:
       return mode;
   }
