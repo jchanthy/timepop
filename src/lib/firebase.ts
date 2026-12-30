@@ -2,11 +2,14 @@ import { initializeApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
+  initializeAuth,
+  inMemoryPersistence,
   signInAnonymously,
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
 import {
+  disableNetwork,
   doc,
   getDoc,
   getDocFromServer,
@@ -21,7 +24,16 @@ import { FACT_BY_KEY } from './mathData';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
+
+/**
+ * True only under `bun run dev:local` (vite --mode localtest). Keeps local previews away from
+ * the live Firebase project: no sign-in and no Firestore traffic, browser storage only.
+ */
+export const isLocalTest = import.meta.env.MODE === 'localtest';
+
+export const auth = isLocalTest
+  ? initializeAuth(app, { persistence: inMemoryPersistence })
+  : getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -87,9 +99,14 @@ async function testConnection() {
     }
   }
 }
-testConnection();
+if (isLocalTest) {
+  disableNetwork(db);
+} else {
+  testConnection();
+}
 
 export async function signInWithGoogle() {
+  if (isLocalTest) throw new Error('Google sign-in is off in local test mode.');
   return signInWithPopup(auth, googleProvider);
 }
 
@@ -99,6 +116,7 @@ export async function signInWithGoogle() {
  * Fails quietly if Anonymous Auth is disabled so local QR friend mode stays seamless.
  */
 export async function signInAnonymouslyQuietly() {
+  if (isLocalTest) return null;
   try {
     return await signInAnonymously(auth);
   } catch {
