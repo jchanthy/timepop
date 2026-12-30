@@ -142,10 +142,13 @@ export function PiggyBank({ onOpenParents }: { onOpenParents: () => void }) {
   const news =
     lastEvent && Date.now() - lastEvent.atMs < NEWS_SHOWN_MS ? newsText(lastEvent) : null;
 
-  const openSheet = (next: 'ask' | 'goal') => {
+  const showSheet = (next: 'ask' | 'goal' | null) => {
     ignoreSecondTap();
-    playCardFlip();
     setSheet(next);
+  };
+  const openSheet = (next: 'ask' | 'goal') => {
+    playCardFlip();
+    showSheet(next);
   };
 
   return (
@@ -264,7 +267,10 @@ export function PiggyBank({ onOpenParents }: { onOpenParents: () => void }) {
               </button>
               <button
                 type="button"
-                onClick={() => updateCoins((state) => cancelRequest(state, kid))}
+                onClick={() => {
+                  ignoreSecondTap();
+                  updateCoins((state) => cancelRequest(state, kid));
+                }}
                 className="min-h-[48px] px-4 rounded-2xl text-sm font-bold text-slate-600 hover:bg-amber-100 transition-colors cursor-pointer"
               >
                 បោះបង់
@@ -311,8 +317,8 @@ export function PiggyBank({ onOpenParents }: { onOpenParents: () => void }) {
         </ul>
       </details>
 
-      {sheet === 'ask' && <AskSheet onClose={() => setSheet(null)} />}
-      {sheet === 'goal' && <GoalSheet onClose={() => setSheet(null)} />}
+      {sheet === 'ask' && <AskSheet onClose={() => showSheet(null)} />}
+      {sheet === 'goal' && <GoalSheet onClose={() => showSheet(null)} />}
     </section>
   );
 }
@@ -333,7 +339,6 @@ function AskSheet({ onClose }: { onClose: () => void }) {
   };
 
   const ask = () => {
-    ignoreSecondTap();
     if (updateCoins((state) => askForMoney(state, kid, coins, Date.now()))) playFanfare();
     onClose();
   };

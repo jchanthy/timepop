@@ -13,6 +13,7 @@ import { ProgressView } from './components/ProgressView';
 import { RewardsView } from './components/RewardsView';
 import { StudentProfileModal } from './components/StudentProfileModal';
 import { StudyView } from './components/StudyView';
+import { ignoreSecondTap } from './lib/taps';
 import { NavTab, TableScope } from './types';
 
 const NAV_ITEMS: {
@@ -84,6 +85,13 @@ function TimesPopShell() {
   const [friendsModalOpen, setFriendsModalOpen] = useState(false);
   const [friendsModalTab, setFriendsModalTab] = useState<FriendsModalTab>('my_qr');
   const [parentAreaOpen, setParentAreaOpen] = useState(false);
+
+  // The second tap of a double tap must not press a PIN key
+  const openParentArea = () => {
+    ignoreSecondTap();
+    setProfileModalOpen(false);
+    setParentAreaOpen(true);
+  };
 
   const handleOpenFriends = (tab: FriendsModalTab = 'my_qr') => {
     setFriendsModalTab(tab);
@@ -224,9 +232,7 @@ function TimesPopShell() {
             onOpenFriends={handleOpenFriends}
           />
         )}
-        {activeTab === 'rewards' && (
-          <RewardsView onOpenParents={() => setParentAreaOpen(true)} />
-        )}
+        {activeTab === 'rewards' && <RewardsView onOpenParents={openParentArea} />}
       </main>
 
       {/* Quiet Footer (desktop only) */}
@@ -321,10 +327,7 @@ function TimesPopShell() {
           setProfileModalOpen(false);
           handleOpenFriends(tab);
         }}
-        onOpenParents={() => {
-          setProfileModalOpen(false);
-          setParentAreaOpen(true);
-        }}
+        onOpenParents={openParentArea}
       />
 
       <FriendsQrModal
