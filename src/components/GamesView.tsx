@@ -16,6 +16,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useCoins } from '../context/CoinsContext';
+import { formatNumber, formatRiel, RoundCoins } from '../lib/coins';
 import {
   ALL_FACTS,
   filterFactsByScope,
@@ -37,13 +39,16 @@ import {
   playMemoryMismatch,
   playWrongSound,
 } from '../lib/sound';
+import { ignoreSecondTap } from '../lib/taps';
 import {
+  CompletedRoundPayload,
   MultiplicationFact,
   RoundFactResult,
   TableScope,
   UnlockNotification,
 } from '../types';
 import { AvatarBadge } from './AvatarBadge';
+import { Coin } from './CoinParts';
 import { NumberDropGame } from './NumberDropGame';
 import { PreGamePlayerSheet } from './PreGamePlayerSheet';
 import { SoundControlsPopover } from './SoundControlsPopover';
@@ -69,29 +74,17 @@ interface RoundSummaryData {
   bestStreak: number;
   durationSec: number;
   newlyUnlocked: UnlockNotification[];
+  /** Null while coins are off, or when the browser could not save them. */
+  coins: RoundCoins | null;
 }
 
 interface GamesViewProps {
   initialScope?: TableScope;
   onOpenLeaderboard: () => void;
+  onOpenRewards: () => void;
 }
 
 const SPEED_DURATION_SEC = 60;
-const DOUBLE_TAP_MS = 500;
-
-/**
- * Kids often double-tap. Call this when a tap opens a new screen, so the second tap is ignored
- * instead of pressing whatever just appeared under the finger (an answer, a memory tile, or the
- * backdrop that closes the name sheet).
- */
-function ignoreSecondTap() {
-  const swallow = (e: MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-  };
-  window.addEventListener('click', swallow, true);
-  window.setTimeout(() => window.removeEventListener('click', swallow, true), DOUBLE_TAP_MS);
-}
 
 const GAME_IMAGES = {
   speed_quiz: '/src/assets/images/game_speed_quiz_1795798096123.jpg',
@@ -107,8 +100,43 @@ const CHOICE_BTN_PALETTE = [
   'bg-violet-500 border-violet-600 border-b-violet-700 text-white hover:bg-violet-600',
 ];
 
-export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesViewProps) {
+/** What this game was worth, or what to do next when it gave no more coins. */
+function RoundCoinsLine({ coins, dailyLimit }: { coins: RoundCoins; dailyLimit: number }) {
+  let hint = '';
+  if (coins.limit === 'half_right') {
+    hint = 'ឆ្លើយត្រូវឲ្យបានពាក់កណ្តាល ទើបបានកាក់។ សាកម្តងទៀត!';
+  } else if (coins.limit === 'day') {
+    hint = `ថ្ងៃនេះគ្រប់ ${dailyLimit} កាក់ហើយ! ស្អែកមកលេងទៀតណា។`;
+  } else if (coins.limit === 'table') {
+    const tables = coins.fullTables.map((table) => `${table}×`).join(' ');
+    hint = `មេគុណ ${tables} គ្រប់កាក់ហើយថ្ងៃនេះ។ សាកមេគុណផ្សេង!`;
+  }
+  return (
+    <div className="p-4 rounded-2xl bg-rose-50 border-2 border-rose-200 space-y-1">
+      {coins.coins > 0 && (
+        <p className="flex flex-wrap items-center justify-center gap-x-2 font-display text-2xl font-extrabold text-slate-900 tabular-nums">
+          <Coin className="w-8 h-8" />
+          +{coins.coins} កាក់
+          <span className="text-emerald-700">= {formatRiel(coins.riel)}</span>
+        </p>
+      )}
+      {coins.newFacts > 0 && (
+        <p className="text-sm font-bold text-amber-800 tabular-nums">
+          ចេះថ្មី {coins.newFacts}! បានកាក់ថែម
+        </p>
+      )}
+      {hint && <p className="text-sm font-bold text-slate-700 tabular-nums">{hint}</p>}
+    </div>
+  );
+}
+
+export function GamesView({
+  initialScope = 'all',
+  onOpenLeaderboard,
+  onOpenRewards,
+}: GamesViewProps) {
   const { activeProfile, playerSetupDone, recordCompletedRound } = useApp();
+  const { coinState, wallet, earnCoinsForRound } = useCoins();
   const [imgFailed, setImgFailed] = useState<Record<string, boolean>>({});
 
   const [screen, setScreen] = useState<GameScreenState>('TITLE_MENU');
@@ -207,7 +235,7 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
       if (finalCorrect > 0) {
         launchFireworks('grand');
       }
-      const newlyUnlocked = await recordCompletedRound({
+      const round: CompletedRoundPayload = {
         mode: selectedMode,
         tableScope,
         score: finalScore,
@@ -216,7 +244,10 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
         bestStreak: finalBestStreak,
         durationSec,
         factResults: finalResults,
-      });
+      };
+      // Before the online save, so a bad connection cannot lose the kid's coins
+      const coins = earnCoinsForRound(round);
+      const newlyUnlocked = await recordCompletedRound(round);
 
       setSummary({
         mode: selectedMode,
@@ -227,12 +258,14 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
         bestStreak: finalBestStreak,
         durationSec,
         newlyUnlocked,
+        coins,
       });
       setScreen('ROUND_SUMMARY');
     },
     [
       bestStreak,
       correctCount,
+      earnCoinsForRound,
       factResults,
       recordCompletedRound,
       score,
@@ -570,8 +603,14 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
   if (screen === 'TITLE_MENU') {
     return (
       <div className="space-y-6">
-        {/* Compact Kid Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Compact Kid Header. With coins on, phones get a second line for the numbers. */}
+        <div
+          className={
+            coinState.on
+              ? 'flex items-start sm:items-center justify-between gap-3'
+              : 'flex flex-wrap items-center justify-between gap-3'
+          }
+        >
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
               ហ្គេមមេគុណ
@@ -585,6 +624,17 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
                 <Trophy className="w-4 h-4 text-sky-600" />
                 {activeProfile.weeklyPoints}
               </span>
+              {coinState.on && (
+                <button
+                  type="button"
+                  onClick={onOpenRewards}
+                  aria-label={`កូនជ្រូកសន្សំ៖ ${wallet.coins} កាក់`}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-2xl bg-white border-2 border-b-4 border-rose-300 text-slate-900 hover:border-rose-400 active:translate-y-0.5 transition-all cursor-pointer"
+                >
+                  <Coin className="w-5 h-5" />
+                  {formatNumber(wallet.coins)}
+                </button>
+              )}
             </div>
           </div>
 
@@ -893,6 +943,8 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
               <div className="text-[11px] font-bold text-sky-700">ពេលវេលា</div>
             </div>
           </div>
+
+          {summary.coins && <RoundCoinsLine coins={summary.coins} dailyLimit={coinState.dailyLimit} />}
 
           {summary.newlyUnlocked.length > 0 && (
             <div className="text-left p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-2">
