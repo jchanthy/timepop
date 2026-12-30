@@ -23,7 +23,6 @@ import {
   formatTableScopeLabel,
   generateAnswerChoices,
   shuffleArray,
-  TABLES,
 } from '../lib/mathData';
 import { launchFireworks } from '../lib/fireworks';
 import {
@@ -48,6 +47,7 @@ import { AvatarBadge } from './AvatarBadge';
 import { NumberDropGame } from './NumberDropGame';
 import { PreGamePlayerSheet } from './PreGamePlayerSheet';
 import { SoundControlsPopover } from './SoundControlsPopover';
+import { TablePicker } from './TablePicker';
 
 type PlayableMode = 'speed_quiz' | 'memory_match' | 'streak_challenge' | 'number_drop';
 type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'ROUND_SUMMARY';
@@ -77,6 +77,21 @@ interface GamesViewProps {
 }
 
 const SPEED_DURATION_SEC = 60;
+const DOUBLE_TAP_MS = 500;
+
+/**
+ * Kids often double-tap. Call this when a tap opens a new screen, so the second tap is ignored
+ * instead of pressing whatever just appeared under the finger (an answer, a memory tile, or the
+ * backdrop that closes the name sheet).
+ */
+function ignoreSecondTap() {
+  const swallow = (e: MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+  };
+  window.addEventListener('click', swallow, true);
+  window.setTimeout(() => window.removeEventListener('click', swallow, true), DOUBLE_TAP_MS);
+}
 
 const GAME_IMAGES = {
   speed_quiz: '/src/assets/images/game_speed_quiz_1795798096123.jpg',
@@ -229,6 +244,7 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
 
   const startGame = useCallback(
     (modeOverride?: PlayableMode) => {
+      ignoreSecondTap();
       const mode = modeOverride ?? selectedMode;
       setSelectedMode(mode);
       finishedRef.current = false;
@@ -546,22 +562,12 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
     if (hasNamedProfile) {
       startGame(mode);
     } else {
+      ignoreSecondTap();
       setPendingMode(mode);
     }
   };
 
   if (screen === 'TITLE_MENU') {
-    const TABLE_CHIP_COLORS = [
-      'bg-sky-500 border-sky-700 text-white',
-      'bg-emerald-500 border-emerald-700 text-white',
-      'bg-amber-400 border-amber-600 text-slate-950',
-      'bg-rose-500 border-rose-700 text-white',
-      'bg-violet-500 border-violet-700 text-white',
-      'bg-cyan-500 border-cyan-700 text-white',
-      'bg-orange-500 border-orange-700 text-white',
-      'bg-pink-500 border-pink-700 text-white',
-    ];
-
     return (
       <div className="space-y-6">
         {/* Compact Kid Header */}
@@ -585,59 +591,16 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
           <SoundControlsPopover />
         </div>
 
-        {/* Colorful Table Focus Strip */}
-        <section className="bg-white border-2 border-sky-100 rounded-3xl p-3.5 sm:p-4 space-y-2.5 shadow-xs">
-          <div className="flex items-center justify-between gap-2 px-1">
-            <span className="font-display text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
-              <Target className="w-4 h-4 text-sky-500" />
-              មេគុណ
-            </span>
-            <span className="text-xs font-extrabold text-sky-700 tabular-nums">
-              {formatTableScopeLabel(tableScope)}
-            </span>
-          </div>
+        <TablePicker scope={tableScope} scopedFacts={scopedFacts} onChange={setTableScope} />
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
-            {(
-              [
-                { id: 'all', label: 'ទាំងអស់' },
-                { id: 'easy', label: '2×–5×' },
-                { id: 'tricky', label: '6×–9×' },
-                { id: 'weak', label: 'រៀនឡើងវិញ' },
-                ...TABLES.map((t) => ({ id: String(t) as TableScope, label: `${t}×` })),
-              ] as { id: TableScope; label: string }[]
-            ).map((opt) => {
-              const active = tableScope === opt.id;
-              const num = Number(opt.id);
-              const activeColor =
-                !Number.isNaN(num) && num >= 2
-                  ? TABLE_CHIP_COLORS[(num - 2) % TABLE_CHIP_COLORS.length]
-                  : opt.id === 'weak'
-                    ? 'bg-rose-500 border-rose-700 text-white'
-                    : 'bg-sky-600 border-sky-800 text-white';
-
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setTableScope(opt.id)}
-                  className={`min-h-[44px] px-3.5 py-2 rounded-2xl text-sm font-display font-extrabold border-2 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? `${activeColor} border-b-4 shadow-xs`
-                      : 'bg-sky-50/70 text-slate-700 border-sky-100 hover:bg-sky-100/70'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Four Illustrated Kid Game Cards */}
+        {/* Four Illustrated Kid Game Cards. The whole card starts its game; the Play button has no
+            onClick of its own because its click (tap, mouse or keyboard) bubbles up to the card. */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 items-stretch">
           {/* Mode 0: Number Drop (Falling Answers) */}
-          <div className="bg-white border-2 border-cyan-200 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xs">
+          <div
+            onClick={() => handleRequestPlay('number_drop')}
+            className="bg-white border-2 border-cyan-200 hover:border-cyan-400 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md transition-all cursor-pointer select-none"
+          >
             <div>
               <div className="aspect-[4/3] w-full bg-sky-100 overflow-hidden relative">
                 {!imgFailed.number_drop ? (
@@ -646,7 +609,7 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
                     alt="ទម្លាក់លេខ"
                     referrerPolicy="no-referrer"
                     onError={() => setImgFailed((prev) => ({ ...prev, number_drop: true }))}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover pointer-events-none"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-cyan-100 text-cyan-600">
@@ -680,7 +643,6 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
             <div className="px-4 sm:px-5 pb-4 sm:pb-5">
               <button
                 type="button"
-                onClick={() => handleRequestPlay('number_drop')}
                 className="w-full min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-cyan-500 border-b-4 border-cyan-700 text-white font-display text-lg font-extrabold hover:bg-cyan-600 active:translate-y-0.5 transition-all cursor-pointer"
               >
                 <Play className="w-5 h-5 fill-current" />
@@ -690,7 +652,10 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
           </div>
 
           {/* Mode 1: Speed Quiz */}
-          <div className="bg-white border-2 border-sky-200 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xs">
+          <div
+            onClick={() => handleRequestPlay('speed_quiz')}
+            className="bg-white border-2 border-sky-200 hover:border-sky-400 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md transition-all cursor-pointer select-none"
+          >
             <div>
               <div className="aspect-[4/3] w-full bg-sky-100 overflow-hidden relative">
                 {!imgFailed.speed_quiz ? (
@@ -699,7 +664,7 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
                     alt="Speed Quiz"
                     referrerPolicy="no-referrer"
                     onError={() => setImgFailed((prev) => ({ ...prev, speed_quiz: true }))}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover pointer-events-none"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-sky-100 text-sky-600">
@@ -732,7 +697,6 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
             <div className="px-4 sm:px-5 pb-4 sm:pb-5">
               <button
                 type="button"
-                onClick={() => handleRequestPlay('speed_quiz')}
                 className="w-full min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-sky-500 border-b-4 border-sky-700 text-white font-display text-lg font-extrabold hover:bg-sky-600 active:translate-y-0.5 transition-all cursor-pointer"
               >
                 <Play className="w-5 h-5 fill-current" />
@@ -742,7 +706,10 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
           </div>
 
           {/* Mode 2: Memory Match */}
-          <div className="bg-white border-2 border-emerald-200 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xs">
+          <div
+            onClick={() => handleRequestPlay('memory_match')}
+            className="bg-white border-2 border-emerald-200 hover:border-emerald-400 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md transition-all cursor-pointer select-none"
+          >
             <div>
               <div className="aspect-[4/3] w-full bg-emerald-100 overflow-hidden relative">
                 {!imgFailed.memory_match ? (
@@ -751,7 +718,7 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
                     alt="ផ្គូផ្គងប័ណ្ណ"
                     referrerPolicy="no-referrer"
                     onError={() => setImgFailed((prev) => ({ ...prev, memory_match: true }))}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover pointer-events-none"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-emerald-100 text-emerald-600">
@@ -768,7 +735,8 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
                   <Grid className="w-6 h-6 text-emerald-500 shrink-0" />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                {/* Choosing the card count must not start the game */}
+                <div className="grid grid-cols-2 gap-2" onClick={(e) => e.stopPropagation()}>
                   <button
                     type="button"
                     onClick={() => setMemoryPairCount(6)}
@@ -798,7 +766,6 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
             <div className="px-4 sm:px-5 pb-4 sm:pb-5">
               <button
                 type="button"
-                onClick={() => handleRequestPlay('memory_match')}
                 className="w-full min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white font-display text-lg font-extrabold hover:bg-emerald-600 active:translate-y-0.5 transition-all cursor-pointer"
               >
                 <Play className="w-5 h-5 fill-current" />
@@ -808,7 +775,10 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
           </div>
 
           {/* Mode 3: Streak Climb */}
-          <div className="bg-white border-2 border-amber-200 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xs">
+          <div
+            onClick={() => handleRequestPlay('streak_challenge')}
+            className="bg-white border-2 border-amber-200 hover:border-amber-400 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md transition-all cursor-pointer select-none"
+          >
             <div>
               <div className="aspect-[4/3] w-full bg-amber-100 overflow-hidden relative">
                 {!imgFailed.streak_challenge ? (
@@ -817,7 +787,7 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
                     alt="ឆ្លើយជាប់គ្នា"
                     referrerPolicy="no-referrer"
                     onError={() => setImgFailed((prev) => ({ ...prev, streak_challenge: true }))}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover pointer-events-none"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-amber-100 text-amber-600">
@@ -851,7 +821,6 @@ export function GamesView({ initialScope = 'all', onOpenLeaderboard }: GamesView
             <div className="px-4 sm:px-5 pb-4 sm:pb-5">
               <button
                 type="button"
-                onClick={() => handleRequestPlay('streak_challenge')}
                 className="w-full min-h-[54px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 font-display text-lg font-extrabold hover:bg-amber-300 active:translate-y-0.5 transition-all cursor-pointer"
               >
                 <Play className="w-5 h-5 fill-current" />

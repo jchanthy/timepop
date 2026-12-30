@@ -30,84 +30,16 @@ import {
   playCorrectSound,
   playWrongSound,
 } from '../lib/sound';
+import { TABLE_THEME } from '../lib/tableTheme';
 import { MultiplicationFact, TableScope } from '../types';
 import { SoundControlsPopover } from './SoundControlsPopover';
+import { TablePicker } from './TablePicker';
 
 interface StudyViewProps {
   initialScope?: TableScope;
   initialFactKey?: string | null;
   onLaunchGame: (scope: TableScope) => void;
 }
-
-const TABLE_THEME: Record<
-  number,
-  { chip: string; bar: string; accent: string; dotA: string; dotB: string; border: string }
-> = {
-  2: {
-    chip: 'bg-sky-500 border-sky-700 text-white',
-    bar: 'bg-sky-500',
-    accent: 'text-sky-600',
-    dotA: 'bg-sky-500',
-    dotB: 'bg-amber-400',
-    border: 'border-sky-200 border-b-sky-300',
-  },
-  3: {
-    chip: 'bg-emerald-500 border-emerald-700 text-white',
-    bar: 'bg-emerald-500',
-    accent: 'text-emerald-600',
-    dotA: 'bg-emerald-500',
-    dotB: 'bg-amber-400',
-    border: 'border-emerald-200 border-b-emerald-300',
-  },
-  4: {
-    chip: 'bg-amber-400 border-amber-600 text-slate-950',
-    bar: 'bg-amber-400',
-    accent: 'text-amber-600',
-    dotA: 'bg-amber-400',
-    dotB: 'bg-sky-500',
-    border: 'border-amber-200 border-b-amber-300',
-  },
-  5: {
-    chip: 'bg-orange-500 border-orange-700 text-white',
-    bar: 'bg-orange-500',
-    accent: 'text-orange-600',
-    dotA: 'bg-orange-500',
-    dotB: 'bg-sky-400',
-    border: 'border-orange-200 border-b-orange-300',
-  },
-  6: {
-    chip: 'bg-rose-500 border-rose-700 text-white',
-    bar: 'bg-rose-500',
-    accent: 'text-rose-600',
-    dotA: 'bg-rose-500',
-    dotB: 'bg-amber-400',
-    border: 'border-rose-200 border-b-rose-300',
-  },
-  7: {
-    chip: 'bg-violet-500 border-violet-700 text-white',
-    bar: 'bg-violet-500',
-    accent: 'text-violet-600',
-    dotA: 'bg-violet-500',
-    dotB: 'bg-amber-400',
-    border: 'border-violet-200 border-b-violet-300',
-  },
-  8: {
-    chip: 'bg-teal-500 border-teal-700 text-white',
-    bar: 'bg-teal-500',
-    accent: 'text-teal-600',
-    dotA: 'bg-teal-500',
-    dotB: 'bg-rose-400',
-    border: 'border-teal-200 border-b-teal-300',
-  },
-  9: {
-    chip: 'bg-indigo-500 border-indigo-700 text-white',
-    bar: 'bg-indigo-500',
-    accent: 'text-indigo-600',
-    dotA: 'bg-indigo-500',
-    dotB: 'bg-amber-400',
-    border: 'border-indigo-200 border-b-indigo-300',
-  },
-};
 
 export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: StudyViewProps) {
   const { activeProfile, recordFlashcardAttempt } = useApp();
@@ -121,7 +53,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
   const [isFlipped, setIsFlipped] = useState(false);
   const [showArrayHelper, setShowArrayHelper] = useState(true);
   const [isShuffled, setIsShuffled] = useState(false);
-  const [wallTable, setWallTable] = useState<'all' | number>('all');
+  const [wallScope, setWallScope] = useState<TableScope>('all');
   const [wallHideAnswers, setWallHideAnswers] = useState(false);
   const [revealedWallKeys, setRevealedWallKeys] = useState<Record<string, boolean>>({});
   const [sessionKnownCount, setSessionKnownCount] = useState(0);
@@ -148,7 +80,6 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
       setDeck(isShuffled ? shuffleArray(ordered) : ordered);
       setCardIndex(0);
       setIsFlipped(false);
-      playCardFlip();
     },
     [activeProfile.factMastery, isShuffled]
   );
@@ -161,7 +92,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
       setDeck(isShuffled ? shuffleArray(ordered) : ordered);
       setCardIndex(0);
       setIsFlipped(false);
-      setWallTable(table);
+      setWallScope(nextScope);
       setViewMode('wall');
       playCardFlip();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -259,6 +190,15 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
     [activeProfile.factMastery]
   );
 
+  const wallFacts = useMemo(
+    () => filterFactsByScope(wallScope, activeProfile.factMastery),
+    [wallScope, activeProfile.factMastery]
+  );
+  const wallTables = TABLES.filter((table) => wallFacts.some((fact) => fact.a === table));
+  const isSingle = wallTables.length === 1;
+  // Two or four tables sit in even rows of two, with no gap left at the end
+  const wallColumns = [2, 4].includes(wallTables.length) ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3';
+
   const repeatedAddition = useMemo(() => {
     return Array.from({ length: currentCard.b }, () => currentCard.a).join(' + ');
   }, [currentCard]);
@@ -320,15 +260,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
 
             <button
               type="button"
-              onClick={() =>
-                onLaunchGame(
-                  viewMode === 'wall'
-                    ? wallTable === 'all'
-                      ? 'all'
-                      : (String(wallTable) as TableScope)
-                    : tableScope
-                )
-              }
+              onClick={() => onLaunchGame(viewMode === 'wall' ? wallScope : tableScope)}
               className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 text-white text-sm font-display font-extrabold hover:bg-emerald-600 active:translate-y-0.5 transition-all whitespace-nowrap cursor-pointer"
             >
               <Gamepad2 className="w-4 h-4" />
@@ -339,38 +271,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
 
         {viewMode === 'cards' ? (
           <>
-            {/* Rainbow Crayon Table Selector Strip */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              {(
-                [
-                  { id: 'all', label: 'ទាំងអស់' },
-                  ...TABLES.map((t) => ({ id: String(t) as TableScope, label: `${t}×` })),
-                  { id: 'weak', label: 'រៀនឡើងវិញ' },
-                ] as { id: TableScope; label: string }[]
-              ).map((item) => {
-              const active = tableScope === item.id;
-              const num = Number(item.id);
-              const activeChip =
-                Number.isInteger(num) && TABLE_THEME[num]
-                  ? `${TABLE_THEME[num].chip} border-b-4`
-                  : 'bg-sky-600 border-sky-800 border-b-4 text-white';
-
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelectScope(item.id)}
-                  className={`min-h-[44px] min-w-[48px] px-4 py-2 rounded-2xl text-sm sm:text-base font-display font-extrabold transition-all whitespace-nowrap shrink-0 cursor-pointer border-2 ${
-                    active
-                      ? activeChip
-                      : 'bg-white text-slate-700 border-sky-100 hover:border-sky-300 hover:bg-sky-50'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
+            <TablePicker compact scope={tableScope} scopedFacts={deck} onChange={handleSelectScope} />
 
           {/* Two-Zone Study Stage */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -679,49 +580,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
       ) : (
         /* Full 2x1=2 to 9x9=81 Colorful Number Wall */
         <div className="space-y-2.5 sm:space-y-4">
-          {/* Rainbow Number Selector Row for Table View */}
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                setWallTable('all');
-                playCardFlip();
-              }}
-              aria-pressed={wallTable === 'all'}
-              className={`min-h-[42px] sm:min-h-[48px] min-w-[52px] px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-2xl text-sm sm:text-lg font-display font-extrabold transition-all whitespace-nowrap shrink-0 cursor-pointer border-2 ${
-                wallTable === 'all'
-                  ? 'bg-sky-600 border-sky-800 border-b-4 text-white'
-                  : 'bg-white text-slate-700 border-sky-100 hover:border-sky-300 hover:bg-sky-50'
-              }`}
-            >
-              ទាំងអស់
-            </button>
-            {TABLES.map((table) => {
-              const active = wallTable === table;
-              const activeChip = TABLE_THEME[table]
-                ? `${TABLE_THEME[table].chip} border-b-4`
-                : 'bg-sky-600 border-sky-800 border-b-4 text-white';
-
-              return (
-                <button
-                  key={table}
-                  type="button"
-                  onClick={() => {
-                    setWallTable(table);
-                    playCardFlip();
-                  }}
-                  aria-pressed={active}
-                  className={`min-h-[42px] sm:min-h-[48px] min-w-[50px] sm:min-w-[56px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl text-base sm:text-xl font-display font-extrabold transition-all whitespace-nowrap shrink-0 cursor-pointer border-2 tabular-nums ${
-                    active
-                      ? activeChip
-                      : 'bg-white text-slate-700 border-sky-100 hover:border-sky-300 hover:bg-sky-50'
-                  }`}
-                >
-                  {table}×
-                </button>
-              );
-            })}
-          </div>
+          <TablePicker compact scope={wallScope} scopedFacts={wallFacts} onChange={setWallScope} />
 
           <div className="flex items-center justify-between gap-2 bg-white border border-sky-100 rounded-xl px-3 py-1.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold text-slate-600">
@@ -754,15 +613,14 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
 
           <div
             className={
-              wallTable === 'all'
-                ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5'
-                : 'max-w-xl mx-auto'
+              isSingle
+                ? 'max-w-xl mx-auto'
+                : `grid grid-cols-1 ${wallColumns} items-start gap-4 sm:gap-5`
             }
           >
-            {(wallTable === 'all' ? TABLES : [wallTable]).map((table) => {
+            {wallTables.map((table) => {
               const stat = getTableMasteryStats(activeProfile.factMastery, table);
               const tColor = TABLE_THEME[table] ?? TABLE_THEME[2];
-              const isSingle = wallTable !== 'all';
               return (
                 <div
                   key={table}
@@ -785,7 +643,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
                   </div>
 
                   <div className={isSingle ? 'space-y-1.5 sm:space-y-2.5' : 'space-y-1.5 sm:space-y-2'}>
-                    {ALL_FACTS.filter((f) => f.a === table).map((fact) => {
+                    {ALL_FACTS.filter((f) => f.a === table && wallFacts.includes(f)).map((fact) => {
                       const m = getFactMastery(activeProfile.factMastery, fact.key);
                       const isRevealed = !wallHideAnswers || revealedWallKeys[fact.key];
                       const cellStyle =
