@@ -8,8 +8,9 @@ import {
   WEEKLY_TROPHY_TIERS,
 } from '../lib/rewardsCatalog';
 import { AvatarBadge } from './AvatarBadge';
+import { PiggyBank } from './PiggyBank';
 
-export function RewardsView() {
+export function RewardsView({ onOpenParents }: { onOpenParents: () => void }) {
   const { activeProfile, currentWeekKey, updateStudentIdentity } = useApp();
   const [equippingId, setEquippingId] = useState<string | null>(null);
   const [trophyImgError, setTrophyImgError] = useState(false);
@@ -49,6 +50,8 @@ export function RewardsView() {
           </span>
         </div>
       </div>
+
+      <PiggyBank onOpenParents={onOpenParents} />
 
       {/* Shelf 1: Mascot Avatars First (kids love picking animals!) */}
       <section className="space-y-3">

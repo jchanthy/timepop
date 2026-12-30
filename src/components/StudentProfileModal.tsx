@@ -1,6 +1,19 @@
 import React, { useState } from 'react';
-import { Camera, Check, Cloud, LogOut, Plus, QrCode, Trash2, UserPlus, X } from 'lucide-react';
+import {
+  Camera,
+  Check,
+  ChevronRight,
+  Cloud,
+  Lock,
+  LogOut,
+  Plus,
+  QrCode,
+  Trash2,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useCoins } from '../context/CoinsContext';
 import { AVATAR_CATALOG } from '../lib/rewardsCatalog';
 import { AvatarBadge } from './AvatarBadge';
 import { FriendsModalTab } from './FriendsQrModal';
@@ -9,13 +22,16 @@ interface StudentProfileModalProps {
   open: boolean;
   onClose: () => void;
   onOpenFriends?: (tab: FriendsModalTab) => void;
+  onOpenParents: () => void;
 }
 
 export function StudentProfileModal({
   open,
   onClose,
   onOpenFriends,
+  onOpenParents,
 }: StudentProfileModalProps) {
+  const { waitingRequests } = useCoins();
   const {
     user,
     isGoogleUser,
@@ -199,6 +215,29 @@ export function StudentProfileModal({
                 </button>
               )}
             </div>
+          )}
+
+          {/* Coins and real money, behind the parent's PIN */}
+          {mode === 'list' && (
+            <button
+              type="button"
+              onClick={onOpenParents}
+              className="w-full min-h-[56px] flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-emerald-50 border-2 border-emerald-200 text-left hover:border-emerald-400 transition-colors cursor-pointer"
+            >
+              <Lock className="w-5 h-5 text-emerald-700 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-slate-900">សម្រាប់ឪពុកម្តាយ</span>
+                <span className="block text-xs font-semibold text-slate-600">
+                  កាក់ និងលុយរបស់កូន
+                </span>
+              </span>
+              {waitingRequests > 0 && (
+                <span className="min-w-6 h-6 px-1.5 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold tabular-nums inline-flex items-center justify-center">
+                  {waitingRequests}
+                </span>
+              )}
+              <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+            </button>
           )}
 
           {mode === 'list' && (

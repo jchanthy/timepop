@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Award, BarChart3, BookOpen, Gamepad2, QrCode, Trophy, Users, X } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
+import { CoinsProvider, useCoins } from './context/CoinsContext';
 import { AvatarBadge } from './components/AvatarBadge';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FireworksOverlay } from './components/FireworksOverlay';
 import { FriendsModalTab, FriendsQrModal } from './components/FriendsQrModal';
 import { GamesView } from './components/GamesView';
 import { LeaderboardView } from './components/LeaderboardView';
+import { ParentAreaModal } from './components/ParentAreaModal';
 import { ProgressView } from './components/ProgressView';
 import { RewardsView } from './components/RewardsView';
 import { StudentProfileModal } from './components/StudentProfileModal';
@@ -72,6 +74,7 @@ const NAV_ITEMS: {
 function TimesPopShell() {
   const { activeProfile, friends, notifications, dismissNotification, syncError, clearSyncError } =
     useApp();
+  const { waitingRequests } = useCoins();
 
   const [activeTab, setActiveTab] = useState<NavTab>('study');
   const [gameScope, setGameScope] = useState<TableScope>('all');
@@ -80,6 +83,7 @@ function TimesPopShell() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [friendsModalOpen, setFriendsModalOpen] = useState(false);
   const [friendsModalTab, setFriendsModalTab] = useState<FriendsModalTab>('my_qr');
+  const [parentAreaOpen, setParentAreaOpen] = useState(false);
 
   const handleOpenFriends = (tab: FriendsModalTab = 'my_qr') => {
     setFriendsModalTab(tab);
@@ -159,12 +163,17 @@ function TimesPopShell() {
             <button
               type="button"
               onClick={() => setProfileModalOpen(true)}
-              className="inline-flex items-center gap-2 pl-1.5 pr-3 sm:pr-3.5 min-h-[40px] md:min-h-[42px] py-1 rounded-2xl bg-sky-600 border-b-[3px] border-sky-800 text-white text-xs sm:text-sm font-bold hover:bg-sky-700 active:translate-y-0.5 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className="relative inline-flex items-center gap-2 pl-1.5 pr-3 sm:pr-3.5 min-h-[40px] md:min-h-[42px] py-1 rounded-2xl bg-sky-600 border-b-[3px] border-sky-800 text-white text-xs sm:text-sm font-bold hover:bg-sky-700 active:translate-y-0.5 transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <AvatarBadge avatarId={activeProfile.avatarId} size="xs" />
               <span className="max-w-[84px] sm:max-w-[124px] truncate">
                 {activeProfile.displayName}
               </span>
+              {waitingRequests > 0 && (
+                <span className="absolute -top-1.5 right-0 min-w-[20px] h-5 px-1 rounded-full bg-amber-400 border-2 border-white text-slate-950 font-mono text-[11px] font-extrabold inline-flex items-center justify-center">
+                  {waitingRequests}
+                </span>
+              )}
             </button>
           </div>
         </div>
@@ -200,6 +209,7 @@ function TimesPopShell() {
           <GamesView
             initialScope={gameScope}
             onOpenLeaderboard={() => setActiveTab('leaderboard')}
+            onOpenRewards={() => setActiveTab('rewards')}
           />
         )}
         {activeTab === 'progress' && (
@@ -214,7 +224,9 @@ function TimesPopShell() {
             onOpenFriends={handleOpenFriends}
           />
         )}
-        {activeTab === 'rewards' && <RewardsView />}
+        {activeTab === 'rewards' && (
+          <RewardsView onOpenParents={() => setParentAreaOpen(true)} />
+        )}
       </main>
 
       {/* Quiet Footer (desktop only) */}
@@ -309,6 +321,10 @@ function TimesPopShell() {
           setProfileModalOpen(false);
           handleOpenFriends(tab);
         }}
+        onOpenParents={() => {
+          setProfileModalOpen(false);
+          setParentAreaOpen(true);
+        }}
       />
 
       <FriendsQrModal
@@ -317,6 +333,9 @@ function TimesPopShell() {
         onClose={() => setFriendsModalOpen(false)}
         onPlayGames={() => setActiveTab('games')}
       />
+
+      {/* Not kept mounted while closed, so the PIN is asked for every time */}
+      {parentAreaOpen && <ParentAreaModal onClose={() => setParentAreaOpen(false)} />}
 
       <FireworksOverlay />
     </div>
@@ -327,7 +346,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AppProvider>
-        <TimesPopShell />
+        <CoinsProvider>
+          <TimesPopShell />
+        </CoinsProvider>
       </AppProvider>
     </ErrorBoundary>
   );
