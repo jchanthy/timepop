@@ -318,7 +318,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     const unsubProfiles = onSnapshot(
       profilesQuery,
+      // Also tells us when the server confirms that the list really is empty
+      { includeMetadataChanges: true },
       (snapshot) => {
+        // On a slow connection the list is empty at first. The account can still have kids, so
+        // adding a new one now would put the next points and coins with the wrong kid.
+        if (snapshot.empty && snapshot.metadata.fromCache) return;
+
         const list: StudentProfile[] = snapshot.docs.map((d) => {
           const data = d.data();
           const rawProfileId = String(data.profileId || d.id);
@@ -499,16 +505,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return found ?? profiles[0] ?? createDefaultProfile('Maya', 'fox', user?.uid || 'local');
   }, [profiles, activeProfileId, user]);
 
+  // Remember who is playing, so points and coins still go to the same kid when the page opens again
   useEffect(() => {
-    if (activeProfile?.profileId && activeProfile.profileId !== activeProfileId) {
-      setActiveProfileId(activeProfile.profileId);
-      try {
-        window.localStorage.setItem(ACTIVE_PROFILE_KEY, activeProfile.profileId);
-      } catch {
-        // Ignore
-      }
+    // Until the signed-in account's kids are loaded, the list still holds the kids of this device
+    if (!authReady || (user && !cloudLoaded)) return;
+    setActiveProfileId(activeProfile.profileId);
+    try {
+      window.localStorage.setItem(ACTIVE_PROFILE_KEY, activeProfile.profileId);
+    } catch {
+      // Ignore
     }
-  }, [activeProfile, activeProfileId]);
+  }, [activeProfile.profileId, authReady, user, cloudLoaded]);
 
   const sessions = useMemo(() => {
     const source = user && cloudLoaded ? cloudSessions : localSessions;
