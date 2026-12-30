@@ -1,0 +1,70 @@
+/** One color per times table, shared so a number looks the same on every page. */
+export const TABLE_THEME: Record<
+  number,
+  { chip: string; bar: string; accent: string; dotA: string; dotB: string; border: string }
+> = {
+  2: {
+    chip: 'bg-sky-500 border-sky-700 text-white',
+    bar: 'bg-sky-500',
+    accent: 'text-sky-600',
+    dotA: 'bg-sky-500',
+    dotB: 'bg-amber-400',
+    border: 'border-sky-200 border-b-sky-300',
+  },
+  3: {
+    chip: 'bg-emerald-500 border-emerald-700 text-white',
+    bar: 'bg-emerald-500',
+    accent: 'text-emerald-600',
+    dotA: 'bg-emerald-500',
+    dotB: 'bg-amber-400',
+    border: 'border-emerald-200 border-b-emerald-300',
+  },
+  4: {
+    chip: 'bg-amber-400 border-amber-600 text-slate-950',
+    bar: 'bg-amber-400',
+    accent: 'text-amber-600',
+    dotA: 'bg-amber-400',
+    dotB: 'bg-sky-500',
+    border: 'border-amber-200 border-b-amber-300',
+  },
+  5: {
+    chip: 'bg-orange-500 border-orange-700 text-white',
+    bar: 'bg-orange-500',
+    accent: 'text-orange-600',
+    dotA: 'bg-orange-500',
+    dotB: 'bg-sky-400',
+    border: 'border-orange-200 border-b-orange-300',
+  },
+  6: {
+    chip: 'bg-rose-500 border-rose-700 text-white',
+    bar: 'bg-rose-500',
+    accent: 'text-rose-600',
+    dotA: 'bg-rose-500',
+    dotB: 'bg-amber-400',
+    border: 'border-rose-200 border-b-rose-300',
+  },
+  7: {
+    chip: 'bg-violet-500 border-violet-700 text-white',
+    bar: 'bg-violet-500',
+    accent: 'text-violet-600',
+    dotA: 'bg-violet-500',
+    dotB: 'bg-amber-400',
+    border: 'border-violet-200 border-b-violet-300',
+  },
+  8: {
+    chip: 'bg-teal-500 border-teal-700 text-white',
+    bar: 'bg-teal-500',
+    accent: 'text-teal-600',
+    dotA: 'bg-teal-500',
+    dotB: 'bg-rose-400',
+    border: 'border-teal-200 border-b-teal-300',
+  },
+  9: {
+    chip: 'bg-indigo-500 border-indigo-700 text-white',
+    bar: 'bg-indigo-500',
+    accent: 'text-indigo-600',
+    dotA: 'bg-indigo-500',
+    dotB: 'bg-amber-400',
+    border: 'border-indigo-200 border-b-indigo-300',
+  },
+};
