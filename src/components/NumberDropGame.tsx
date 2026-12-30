@@ -490,8 +490,8 @@ export function NumberDropGame({
           <Cloud className="w-14 h-14 text-white fill-white" />
         </div>
 
-        {/* Subtle Level & Table Tag in Top-Left */}
-        <div className="pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-1.5">
+        {/* Subtle Level & Table Tag in Top-Left (no z-index: falling numbers must paint above it) */}
+        <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-1.5">
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white/85 backdrop-blur-xs border border-sky-200 text-xs font-mono font-extrabold text-sky-700 tabular-nums shadow-2xs">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
             Lv.{level}
