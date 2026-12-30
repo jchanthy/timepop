@@ -47,6 +47,11 @@ export function ParentAreaModal({ onClose }: { onClose: () => void }) {
   const { coinState, saveFailed } = useCoins();
   const [step, setStep] = useState<Step>(coinState.pin ? 'locked' : 'intro');
 
+  const goTo = (next: Step) => {
+    ignoreSecondTap();
+    setStep(next);
+  };
+
   return (
     <Sheet title="សម្រាប់ឪពុកម្តាយ" onClose={onClose}>
       {saveFailed && (
@@ -55,9 +60,9 @@ export function ParentAreaModal({ onClose }: { onClose: () => void }) {
         </p>
       )}
 
-      {step === 'intro' && <Intro onNext={() => setStep('new_pin')} />}
+      {step === 'intro' && <Intro onNext={() => goTo('new_pin')} />}
       {step === 'locked' && (
-        <EnterPin onOpen={() => setStep('home')} onForgot={() => setStep('forgot')} />
+        <EnterPin onOpen={() => goTo('home')} onForgot={() => goTo('forgot')} />
       )}
       {step === 'forgot' && (
         <div className="space-y-5">
@@ -68,21 +73,21 @@ export function ParentAreaModal({ onClose }: { onClose: () => void }) {
           <div className="grid gap-2">
             <button
               type="button"
-              onClick={() => setStep('forgotten_pin')}
+              onClick={() => goTo('forgotten_pin')}
               className={`${BUTTON} ${GREEN}`}
             >
               ជ្រើសលេខថ្មី
             </button>
-            <button type="button" onClick={() => setStep('locked')} className={TEXT_BUTTON}>
+            <button type="button" onClick={() => goTo('locked')} className={TEXT_BUTTON}>
               ត្រឡប់ក្រោយ
             </button>
           </div>
         </div>
       )}
       {(step === 'new_pin' || step === 'forgotten_pin') && (
-        <ChoosePin forgotten={step === 'forgotten_pin'} onDone={() => setStep('home')} />
+        <ChoosePin forgotten={step === 'forgotten_pin'} onDone={() => goTo('home')} />
       )}
-      {step === 'home' && <ParentHome onNewPin={() => setStep('new_pin')} />}
+      {step === 'home' && <ParentHome onNewPin={() => goTo('new_pin')} />}
     </Sheet>
   );
 }
@@ -154,6 +159,8 @@ function PinPad({
     if (digits.length < PIN_LENGTH) return;
     // A short pause, so the last dot can be seen
     const timer = window.setTimeout(() => {
+      // A second tap on the last key is not the first number of the next try
+      ignoreSecondTap();
       setDigits('');
       onPin(digits);
     }, 150);
@@ -349,6 +356,8 @@ function RequestCard({ kid, request }: { kid: Kid; request: MoneyRequest }) {
   const { updateCoins } = useCoins();
 
   const answer = (how: 'paid' | 'not_yet') => {
+    // This card goes away, and the next kid's card can take its place
+    ignoreSecondTap();
     const saved = updateCoins((state) =>
       answerRequest(state, kid, how, request.askedAtMs, Date.now())
     );
@@ -393,6 +402,7 @@ function KidCoins({ kid }: { kid: Kid }) {
   const [note, setNote] = useState('');
 
   const open = (next: 'add' | 'remove') => {
+    ignoreSecondTap();
     setMode(mode === next ? null : next);
     setAmount(10);
     setNote('');
@@ -400,6 +410,7 @@ function KidCoins({ kid }: { kid: Kid }) {
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
+    ignoreSecondTap();
     const change = mode === 'remove' ? -amount : amount;
     if (updateCoins((state) => adjustCoins(state, kid, change, note, Date.now()))) {
       playCardFlip();
@@ -506,9 +517,10 @@ function LeftoverCoins({ from, kids }: { from: Kid; kids: Kid[] }) {
           <button
             key={kid.profileId}
             type="button"
-            onClick={() =>
-              updateCoins((state) => moveCoins(state, from.profileId, kid, Date.now()))
-            }
+            onClick={() => {
+              ignoreSecondTap();
+              updateCoins((state) => moveCoins(state, from.profileId, kid, Date.now()));
+            }}
             className="min-h-[44px] max-w-full inline-flex items-center gap-2 pl-2 pr-3.5 rounded-2xl border-2 border-slate-200 text-sm font-bold text-slate-800 hover:border-sky-300 transition-colors cursor-pointer"
           >
             <AvatarBadge avatarId={kid.avatarId} size="xs" />
