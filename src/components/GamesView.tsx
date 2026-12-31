@@ -214,7 +214,7 @@ export function GamesView({
   );
 
   const finishRound = useCallback(
-    async (override?: {
+    (override?: {
       score: number;
       correctCount: number;
       totalCount: number;
@@ -245,9 +245,8 @@ export function GamesView({
         durationSec,
         factResults: finalResults,
       };
-      // Before the online save, so a bad connection cannot lose the kid's coins
       const coins = earnCoinsForRound(round);
-      const newlyUnlocked = await recordCompletedRound(round);
+      const newlyUnlocked = recordCompletedRound(round);
 
       setSummary({
         mode: selectedMode,

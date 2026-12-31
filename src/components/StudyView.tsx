@@ -31,6 +31,7 @@ import {
   playWrongSound,
 } from '../lib/sound';
 import { TABLE_THEME } from '../lib/tableTheme';
+import { ignoreSecondTap } from '../lib/taps';
 import { MultiplicationFact, TableScope } from '../types';
 import { SoundControlsPopover } from './SoundControlsPopover';
 import { TablePicker } from './TablePicker';
@@ -105,6 +106,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
   const cardTheme = TABLE_THEME[currentCard.a] ?? TABLE_THEME[2];
 
   const handleFlip = useCallback(() => {
+    ignoreSecondTap();
     playCardFlip();
     setIsFlipped((prev) => !prev);
   }, []);
@@ -130,7 +132,8 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
   }, [activeProfile.factMastery, isShuffled, tableScope]);
 
   const handleMarkCard = useCallback(
-    async (known: boolean) => {
+    (known: boolean) => {
+      ignoreSecondTap();
       if (known) {
         const nextKnown = sessionKnownCount + 1;
         if (nextKnown % 5 === 0) {
@@ -144,7 +147,7 @@ export function StudyView({ initialScope = '2', initialFactKey, onLaunchGame }: 
       } else {
         playWrongSound();
       }
-      await recordFlashcardAttempt(currentCard.key, known);
+      recordFlashcardAttempt(currentCard.key, known);
 
       if (!known && deck.length > 2) {
         setDeck((prev) => {

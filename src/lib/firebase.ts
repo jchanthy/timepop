@@ -1,4 +1,4 @@
-import { initializeApp } from 'firebase/app';
+import { FirebaseError, initializeApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -11,10 +11,14 @@ import {
 import {
   disableNetwork,
   doc,
+  DocumentReference,
   getDoc,
+  getDocFromCache,
   getDocFromServer,
   getFirestore,
   serverTimestamp,
+  setDoc,
+  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -269,30 +273,66 @@ export async function createCloudStudentProfile(
   }
 }
 
+async function rankingRowExists(rowRef: DocumentReference): Promise<boolean> {
+  try {
+    // The ranking list is usually loaded already, so look there before asking the server
+    const row = await getDocFromCache(rowRef).catch(() => getDoc(rowRef));
+    return row.exists();
+  } catch (error) {
+    // firestore.rules refuse to read a row that does not exist yet, like at the start of a week.
+    // Firestore's errors are not `instanceof FirestoreError`, only `instanceof FirebaseError`.
+    if (error instanceof FirebaseError && error.code === 'permission-denied') return false;
+    throw error;
+  }
+}
+
+type RankingRow = ReturnType<typeof buildSanitizedLeaderboardFields>;
+
+/** The newest points of each ranking row that are not sent yet. */
+const rankingRowsToSend = new Map<string, RankingRow>();
+
+async function saveRankingRow(ownerUid: string, profile: StudentProfile): Promise<void> {
+  const newest = buildSanitizedLeaderboardFields(profile, ownerUid);
+  const { entryId } = newest;
+  const rowRef = doc(db, 'weeklyLeaderboard', entryId);
+  rankingRowsToSend.set(entryId, newest);
+  try {
+    const exists = await rankingRowExists(rowRef);
+    // Several quick saves can wait for that answer. The first one to get it sends the newest
+    // points for all of them, so old points never replace new ones and the row is added once.
+    const row = rankingRowsToSend.get(entryId);
+    if (!row) return;
+    rankingRowsToSend.delete(entryId);
+    if (exists) {
+      await updateDoc(rowRef, { ...row, updatedAt: serverTimestamp() });
+    } else {
+      // A kid gets a new row in every new week
+      await setDoc(rowRef, { ...row, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `weeklyLeaderboard/${entryId}`);
+  }
+}
+
+/**
+ * Saves a kid's points, and the round they came from. Never let a screen wait for the returned
+ * promise: it is done when the server has everything, and that takes long on a slow connection.
+ *
+ * The points are written without reading anything first. Firestore then shows them in the app at
+ * once, keeps saves in order, and sends them later when there is no connection.
+ */
 export async function syncCloudProfileAndSession(
   ownerUid: string,
   profile: StudentProfile,
   session: GameSession | null
 ): Promise<void> {
   const profileId = sanitizeId(profile.profileId, 64);
-  const profileRef = doc(db, 'studentProfiles', profileId);
-  const lbFields = buildSanitizedLeaderboardFields({ ...profile, profileId }, ownerUid);
-  const lbRef = doc(db, 'weeklyLeaderboard', lbFields.entryId);
-
-  let profileExists = false;
-  let lbExists = false;
-  try {
-    const [pSnap, lbSnap] = await Promise.all([getDoc(profileRef), getDoc(lbRef)]);
-    profileExists = pSnap.exists();
-    lbExists = lbSnap.exists();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, `studentProfiles/${profileId}`);
-  }
-
   const totalAnswered = clamp(profile.totalAnswered, 0, 1000000);
   const totalCorrect = clamp(profile.totalCorrect, 0, totalAnswered);
 
-  const mutableProfileFields = {
+  const batch = writeBatch(db);
+
+  batch.update(doc(db, 'studentProfiles', profileId), {
     displayName: sanitizeDisplayName(profile.displayName),
     avatarId: sanitizeAvatarId(profile.avatarId),
     unlockedAvatars: sanitizeStringList(profile.unlockedAvatars, 12, 1),
@@ -310,42 +350,7 @@ export async function syncCloudProfileAndSession(
     masteredCount: clamp(profile.masteredCount, 0, 72),
     factMastery: sanitizeFactMastery(profile.factMastery),
     updatedAt: serverTimestamp(),
-  };
-
-  const batch = writeBatch(db);
-
-  if (profileExists) {
-    batch.update(profileRef, mutableProfileFields);
-  } else {
-    batch.set(profileRef, {
-      profileId,
-      ownerUid,
-      ...mutableProfileFields,
-      createdAt: serverTimestamp(),
-    });
-  }
-
-  if (lbExists) {
-    batch.update(lbRef, {
-      displayName: lbFields.displayName,
-      avatarId: lbFields.avatarId,
-      friendCode: lbFields.friendCode,
-      weeklyPoints: lbFields.weeklyPoints,
-      totalPoints: lbFields.totalPoints,
-      bestStreak: lbFields.bestStreak,
-      masteredCount: lbFields.masteredCount,
-      accuracyPct: lbFields.accuracyPct,
-      gamesPlayed: lbFields.gamesPlayed,
-      badgeCount: lbFields.badgeCount,
-      updatedAt: serverTimestamp(),
-    });
-  } else {
-    batch.set(lbRef, {
-      ...lbFields,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-  }
+  });
 
   if (session) {
     const sessionId = sanitizeId(session.sessionId, 64);
@@ -368,11 +373,14 @@ export async function syncCloudProfileAndSession(
     });
   }
 
-  try {
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `studentProfiles/${profileId}`);
-  }
+  await Promise.all([
+    batch
+      .commit()
+      .catch((error) =>
+        handleFirestoreError(error, OperationType.WRITE, `studentProfiles/${profileId}`)
+      ),
+    saveRankingRow(ownerUid, { ...profile, profileId }),
+  ]);
 }
 
 export async function deleteCloudStudentProfile(
@@ -388,8 +396,7 @@ export async function deleteCloudStudentProfile(
   batch.delete(profileRef);
 
   try {
-    const lbSnap = await getDoc(lbRef);
-    if (lbSnap.exists()) {
+    if (await rankingRowExists(lbRef)) {
       batch.delete(lbRef);
     }
     await batch.commit();

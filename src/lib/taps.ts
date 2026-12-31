@@ -7,6 +7,8 @@ let firstTap: MouseEvent | null = null;
 window.addEventListener(
   'click',
   (e) => {
+    // A click from the keyboard has no place on the screen, so it is never a double tap
+    if (e.detail === 0) return;
     lastTap = e;
     if (!firstTap) return;
     // The time of the finger, not of the page: a slow phone can be late with the second tap

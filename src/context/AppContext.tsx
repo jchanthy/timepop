@@ -209,8 +209,8 @@ interface AppContextValue {
   addFriendFromQr: (rawPayload: string) => Promise<AddFriendResult>;
   addFriendByCode: (codeInput: string) => Promise<AddFriendResult>;
   removeFriend: (friendProfileId: string) => Promise<void>;
-  recordFlashcardAttempt: (factKey: string, known: boolean) => Promise<void>;
-  recordCompletedRound: (payload: CompletedRoundPayload) => Promise<UnlockNotification[]>;
+  recordFlashcardAttempt: (factKey: string, known: boolean) => void;
+  recordCompletedRound: (payload: CompletedRoundPayload) => UnlockNotification[];
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -782,11 +782,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCloudProfiles((prev) =>
           prev.map((p) => (p.profileId === updated.profileId ? updated : p))
         );
-        try {
-          await syncCloudProfileAndSession(user.uid, updated, null);
-        } catch (err) {
-          setSyncError(err instanceof Error ? err.message : 'Failed to update profile.');
-        }
+        // Not awaited, so a slow connection never makes a kid wait
+        syncCloudProfileAndSession(user.uid, updated, null).catch((err) =>
+          setSyncError(err instanceof Error ? err.message : 'Failed to update profile.')
+        );
       } else {
         setLocalProfiles((prev) =>
           prev.map((p) => (p.profileId === updated.profileId ? updated : p))
@@ -846,11 +845,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCloudProfiles((prev) =>
           prev.map((p) => (p.profileId === updatedProfile.profileId ? updatedProfile : p))
         );
-        try {
-          await syncCloudProfileAndSession(user.uid, updatedProfile, null);
-        } catch {
+        syncCloudProfileAndSession(user.uid, updatedProfile, null).catch(() => {
           // Local friend save already succeeded even if cloud sync is offline
-        }
+        });
       } else {
         setLocalProfiles((prev) =>
           prev.map((p) => (p.profileId === updatedProfile.profileId ? updatedProfile : p))
@@ -1017,7 +1014,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const recordFlashcardAttempt = useCallback(
-    async (factKey: string, known: boolean) => {
+    (factKey: string, known: boolean) => {
       const base = normalizeWeekRollover(activeProfile, currentWeekKey);
       const nextMastery = applyFactAttempt(base.factMastery, factKey, known);
       const masteredCount = countMasteredFacts(nextMastery);
@@ -1050,11 +1047,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCloudProfiles((prev) =>
           prev.map((p) => (p.profileId === finalProfile.profileId ? finalProfile : p))
         );
-        try {
-          await syncCloudProfileAndSession(user.uid, finalProfile, null);
-        } catch (err) {
-          setSyncError(err instanceof Error ? err.message : 'Could not sync study progress.');
-        }
+        // Not awaited, so a slow connection never makes a kid wait
+        syncCloudProfileAndSession(user.uid, finalProfile, null).catch((err) =>
+          setSyncError(err instanceof Error ? err.message : 'Could not sync study progress.')
+        );
       } else {
         setLocalProfiles((prev) =>
           prev.map((p) => (p.profileId === finalProfile.profileId ? finalProfile : p))
@@ -1065,7 +1061,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const recordCompletedRound = useCallback(
-    async (payload: CompletedRoundPayload): Promise<UnlockNotification[]> => {
+    (payload: CompletedRoundPayload): UnlockNotification[] => {
       const base = normalizeWeekRollover(activeProfile, currentWeekKey);
       let nextMastery = base.factMastery;
       for (const item of payload.factResults) {
@@ -1121,11 +1117,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           prev.map((p) => (p.profileId === finalProfile.profileId ? finalProfile : p))
         );
         setCloudSessions((prev) => [newSession, ...prev].slice(0, 60));
-        try {
-          await syncCloudProfileAndSession(user.uid, finalProfile, newSession);
-        } catch (err) {
-          setSyncError(err instanceof Error ? err.message : 'Could not sync game result.');
-        }
+        // Not awaited, so a slow connection never makes a kid wait
+        syncCloudProfileAndSession(user.uid, finalProfile, newSession).catch((err) =>
+          setSyncError(err instanceof Error ? err.message : 'Could not sync game result.')
+        );
       } else {
         setLocalProfiles((prev) =>
           prev.map((p) => (p.profileId === finalProfile.profileId ? finalProfile : p))
