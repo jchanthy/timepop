@@ -1,5 +1,5 @@
 import React from 'react';
-import { Effort } from '../lib/coins';
+import { ANSWERS_PER_COIN, Effort } from '../lib/coins';
 import { TABLE_THEME } from '../lib/tableTheme';
 
 /** The TimesPop coin: a times sign pressed into gold. */
@@ -16,6 +16,29 @@ export function Coin({ className = 'w-6 h-6' }: { className?: string }) {
         strokeLinecap="round"
       />
     </svg>
+  );
+}
+
+/** Every right answer fills one more dot, and ten of them are the next coin. */
+export function NextCoin({ coins, className = '' }: { coins: number; className?: string }) {
+  const filled = coins % ANSWERS_PER_COIN;
+  return (
+    <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${className}`}>
+      <div aria-hidden="true" className="flex items-center gap-1">
+        {Array.from({ length: ANSWERS_PER_COIN }, (_, i) => (
+          <span
+            key={i}
+            className={`w-3 h-3 rounded-full border-2 ${
+              i < filled ? 'bg-amber-400 border-amber-500' : 'bg-white border-slate-300'
+            }`}
+          />
+        ))}
+        <Coin className="w-5 h-5" />
+      </div>
+      <p className="text-sm font-bold text-slate-700 tabular-nums">
+        ឆ្លើយត្រូវ {ANSWERS_PER_COIN - filled} ដងទៀត = 1 កាក់
+      </p>
+    </div>
   );
 }
 

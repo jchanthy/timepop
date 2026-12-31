@@ -41,10 +41,11 @@ the record. It never sends money: you give the cash by hand. Coins are off until
 
 | Rule | At the start |
 | --- | --- |
-| 1 right answer in a game | 1 coin = 10៛ |
-| The same fact right on 3 different days | 5 extra coins |
-| Most coins in one day | 100 coins = 1,000៛ |
+| 10 right answers in games | 1 coin = 100៛ |
+| The same fact right on 3 different days | Half a coin extra |
+| Most coins in one day | 10 coins = 1,000៛, for about 100 right answers |
 | Most coins from one table in one day | 40% of the daily limit |
+| Smallest amount a kid can ask for | 10 coins = 1,000៛ |
 | Less than half of the answers right | No coins |
 
 You can change the money and the daily limit in that window. Flashcards give points but no coins,

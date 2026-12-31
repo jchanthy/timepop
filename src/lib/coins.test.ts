@@ -6,11 +6,14 @@ import {
   answerRequest,
   askForMoney,
   cancelRequest,
+  coinPrice,
   CoinState,
   coinsOnDay,
+  completedCoins,
   countPinTry,
   dayKey,
   earnCoins,
+  formatCoins,
   goalProgress,
   isPin,
   leftoverWallets,
@@ -50,7 +53,7 @@ function play(
   return { state: result.state, earned: result.earned };
 }
 
-/** A kid with this many coins, given by the parent. */
+/** A kid with this many tenths of a coin, given by the parent. */
 const withCoins = (coins: number, kid = maya) => adjustCoins(start, kid, coins, '', 0);
 
 test('coins are off until a parent chooses a PIN', () => {
@@ -62,11 +65,51 @@ test('coins are off until a parent chooses a PIN', () => {
   assert.equal(start.on, true);
 });
 
-test('one right answer is one coin, however fast it was', () => {
+test('ten right answers are one coin of 100៛, however fast they were', () => {
   const { state, earned } = play(start, answers(7, 12, 3));
-  assert.deepEqual(earned, { coins: 12, riel: 120, newFacts: 0, limit: null, fullTables: [] });
+  assert.deepEqual(earned, {
+    coins: 12,
+    newCoins: 1,
+    riel: 100,
+    total: 12,
+    newFacts: 0,
+    limit: null,
+    fullTables: [],
+  });
+  assert.equal(coinPrice(start.rielPer100), 100);
   assert.equal(walletOf(state, 'maya').coins, 12);
   assert.equal(walletOf(state, 'dara').coins, 0);
+});
+
+test('right answers that are not a whole coin yet count in the next game, also the next day', () => {
+  const seven = play(start, answers(7, 7));
+  assert.equal(seven.earned.newCoins, 0);
+  assert.equal(seven.earned.riel, 0);
+  assert.equal(seven.earned.total, 7);
+  assert.equal(play(seven.state, answers(7, 3)).earned.newCoins, 1);
+  assert.equal(play(seven.state, answers(7, 3), day(2)).earned.newCoins, 1);
+});
+
+test('a full day is 100 right answers, 10 coins and 1,000៛, whatever was left from before', () => {
+  for (let left = 0; left < 10; left++) {
+    let state = play(withCoins(50), answers(9, left)).state;
+    let coins = 0;
+    let riel = 0;
+    for (const table of [2, 3, 4, 5]) {
+      // Games of 7, so most of them end between two coins
+      for (let game = 0; game < 6; game++) {
+        const round = play(state, answers(table, 7), day(2));
+        state = round.state;
+        coins += round.earned.newCoins;
+        riel += round.earned.riel;
+        // The piggy bank shows the same number for today as all the games together
+        const wallet = walletOf(state, 'maya');
+        assert.equal(completedCoins(wallet, coinsOnDay(wallet, dayKey(day(2)))), coins);
+      }
+    }
+    assert.deepEqual([coins, riel], [10, 1000]);
+    assert.equal(walletOf(state, 'maya').coins, 50 + left + 100);
+  }
 });
 
 test('mostly wrong answers give nothing and are not counted as effort', () => {
@@ -89,7 +132,7 @@ test('misses in Memory Match are fine, but matching never proves a new fact', ()
   }
 });
 
-test('one table gives at most 40 coins a day, and one day at most 100', () => {
+test('one table gives at most 4 coins a day, and one day at most 10', () => {
   const two = play(start, answers(2, 70));
   assert.equal(two.earned.coins, 40);
   assert.equal(two.earned.limit, 'table');
@@ -113,7 +156,7 @@ test('going back to an old date does not give its coins again', () => {
   assert.equal(play(tomorrow.state, answers(6, 10), day(1)).earned.coins, 0);
 });
 
-test('a new fact gives 5 extra coins, once, on the third day it is right', () => {
+test('a new fact gives half a coin extra, once, on the third day it is right', () => {
   const fact = [{ key: '7x8', correct: true }];
   let state = start;
   const coins: number[] = [];
@@ -152,11 +195,11 @@ test('coins are set aside when a kid asks, so they cannot be asked for twice', (
   const asked = askForMoney(withCoins(340), maya, 200, 1);
   assert.equal(walletOf(asked, 'maya').coins, 140);
   assert.equal(walletOf(asked, 'maya').request?.riel, 2000);
-  // There are enough coins left for another 100, but the first request comes first
+  // There are enough coins left for another request, but the first one comes first
   assert.equal(askForMoney(asked, maya, 100, 2), asked);
 });
 
-test('only whole hundreds that the kid really has can be asked for', () => {
+test('only steps of 10 coins that the kid really has can be asked for', () => {
   const state = withCoins(240);
   for (const coins of [0, 50, 150, 300, -100]) {
     assert.equal(askForMoney(state, maya, coins, 1), state);
@@ -202,6 +245,13 @@ test('a parent can add and remove coins, but never below zero', () => {
   assert.equal(walletOf(removed, 'maya').coins, 0);
   assert.equal(removed.history[0].coins, 20);
   assert.equal(adjustCoins(removed, maya, -10, '', 3), removed);
+
+  // 3 coins, and 4 right answers of the next one that only the kid can have earned
+  const played = play(withCoins(30), answers(7, 4)).state;
+  const emptied = adjustCoins(played, maya, -100, '', 4);
+  assert.equal(walletOf(emptied, 'maya').coins, 4);
+  assert.equal(formatCoins(emptied.history[0].coins), '3');
+  assert.equal(adjustCoins(emptied, maya, -10, '', 5), emptied);
 });
 
 test('the goal shows its days only after 3 days of practice', () => {
@@ -215,10 +265,18 @@ test('the goal shows its days only after 3 days of practice', () => {
   state = play(state, answers(4, 40), day(3)).state;
   assert.deepEqual(progress(3), { percent: 12, daysLeft: 22 });
 
-  // One coin this morning does not make the goal look further away
+  // One right answer this morning does not make the goal look further away
   state = play(state, answers(5, 1), day(4)).state;
   assert.deepEqual(progress(4), { percent: 12, daysLeft: 22 });
   assert.deepEqual(progress(4, 1000), { percent: 100, daysLeft: 0 });
+});
+
+test('the goal is full when the whole coins are worth its price, not earlier', () => {
+  // With coins of 1,000៛, a pen of 1,500៛ needs 2 coins
+  const wallet = { ...walletOf(start, 'maya'), goal: { name: 'Pen', riel: 1500 } };
+  const percent = (coins: number) => goalProgress(wallet, 10000, dayKey(day(1)), coins)?.percent;
+  assert.equal(percent(19), 95);
+  assert.equal(percent(20), 100);
 });
 
 test('being paid the price of the goal finishes the goal', () => {
@@ -245,6 +303,15 @@ test('coins of a deleted kid can be moved to another kid', () => {
   // Both already used today's coins of the 7 table: 9 + 35 is over 40
   assert.equal(play(moved, answers(7, 5), day(1), { kid: dara }).earned.coins, 0);
   assert.equal(moveCoins(moved, 'maya', dara, 4), moved);
+});
+
+test('less than one coin of a deleted kid is not shown, and moving writes down whole coins', () => {
+  const nine = play(start, answers(7, 9)).state;
+  assert.deepEqual(leftoverWallets(nine, ['dara']), []);
+  const more = play(nine, answers(7, 14)).state;
+  const moved = moveCoins(more, 'maya', dara, 1);
+  assert.equal(walletOf(moved, 'dara').coins, 23);
+  assert.deepEqual([moved.history[0].coins, moved.history[0].riel], [20, 200]);
 });
 
 test('five wrong PINs mean a one-minute wait', () => {

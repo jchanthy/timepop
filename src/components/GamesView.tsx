@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useCoins } from '../context/CoinsContext';
-import { formatNumber, formatRiel, RoundCoins } from '../lib/coins';
+import { formatCoins, formatNumber, formatRiel, RoundCoins, wholeCoins } from '../lib/coins';
 import {
   ALL_FACTS,
   filterFactsByScope,
@@ -48,7 +48,7 @@ import {
   UnlockNotification,
 } from '../types';
 import { AvatarBadge } from './AvatarBadge';
-import { Coin } from './CoinParts';
+import { Coin, NextCoin } from './CoinParts';
 import { NumberDropGame } from './NumberDropGame';
 import { PreGamePlayerSheet } from './PreGamePlayerSheet';
 import { SoundControlsPopover } from './SoundControlsPopover';
@@ -106,19 +106,22 @@ function RoundCoinsLine({ coins, dailyLimit }: { coins: RoundCoins; dailyLimit: 
   if (coins.limit === 'half_right') {
     hint = 'ឆ្លើយត្រូវឲ្យបានពាក់កណ្តាល ទើបបានកាក់។ សាកម្តងទៀត!';
   } else if (coins.limit === 'day') {
-    hint = `ថ្ងៃនេះគ្រប់ ${dailyLimit} កាក់ហើយ! ស្អែកមកលេងទៀតណា។`;
+    hint = `ថ្ងៃនេះគ្រប់ ${formatCoins(dailyLimit)} កាក់ហើយ! ស្អែកមកលេងទៀតណា។`;
   } else if (coins.limit === 'table') {
     const tables = coins.fullTables.map((table) => `${table}×`).join(' ');
     hint = `មេគុណ ${tables} គ្រប់កាក់ហើយថ្ងៃនេះ។ សាកមេគុណផ្សេង!`;
   }
   return (
     <div className="p-4 rounded-2xl bg-rose-50 border-2 border-rose-200 space-y-1">
-      {coins.coins > 0 && (
+      {coins.newCoins > 0 && (
         <p className="flex flex-wrap items-center justify-center gap-x-2 font-display text-2xl font-extrabold text-slate-900 tabular-nums">
           <Coin className="w-8 h-8" />
-          +{coins.coins} កាក់
+          +{coins.newCoins} កាក់
           <span className="text-emerald-700">= {formatRiel(coins.riel)}</span>
         </p>
+      )}
+      {coins.coins > 0 && coins.limit !== 'day' && (
+        <NextCoin coins={coins.total} className="justify-center" />
       )}
       {coins.newFacts > 0 && (
         <p className="text-sm font-bold text-amber-800 tabular-nums">
@@ -627,11 +630,11 @@ export function GamesView({
                 <button
                   type="button"
                   onClick={onOpenRewards}
-                  aria-label={`កូនជ្រូកសន្សំ៖ ${wallet.coins} កាក់`}
+                  aria-label={`កូនជ្រូកសន្សំ៖ ${wholeCoins(wallet.coins)} កាក់`}
                   className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-2xl bg-white border-2 border-b-4 border-rose-300 text-slate-900 hover:border-rose-400 active:translate-y-0.5 transition-all cursor-pointer"
                 >
                   <Coin className="w-5 h-5" />
-                  {formatNumber(wallet.coins)}
+                  {formatNumber(wholeCoins(wallet.coins))}
                 </button>
               )}
             </div>

@@ -4,10 +4,13 @@ import { useApp } from '../context/AppContext';
 import { toKid, useCoins } from '../context/CoinsContext';
 import {
   adjustCoins,
+  ANSWERS_PER_COIN,
   answerRequest,
   CoinEvent,
+  coinPrice,
   countPinTry,
   DAILY_LIMIT_STEPS,
+  formatCoins,
   formatNumber,
   formatRiel,
   isPin,
@@ -20,6 +23,7 @@ import {
   setPin,
   toRiel,
   walletOf,
+  wholeCoins,
 } from '../lib/coins';
 import { launchFireworks } from '../lib/fireworks';
 import { playCardFlip, playFanfare, playWrongSound } from '../lib/sound';
@@ -30,7 +34,8 @@ import { Sheet } from './Sheet';
 
 const PIN_LENGTH = 4;
 const PIN_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'delete'];
-const ADJUST_AMOUNTS = [5, 10, 20, 50, 100];
+/** Whole coins. */
+const ADJUST_AMOUNTS = [1, 2, 3, 5, 10];
 const HISTORY_PAGE = 10;
 
 const BUTTON =
@@ -104,7 +109,10 @@ function Intro({ onNext }: { onNext: () => void }) {
         </h3>
       </div>
       <ul className="space-y-3 text-base font-semibold text-slate-700">
-        <li>កូនឆ្លើយត្រូវក្នុងហ្គេម បានកាក់។ 100 កាក់ = {formatRiel(rielPer100)}។</li>
+        <li>
+          កូនឆ្លើយត្រូវ {ANSWERS_PER_COIN} ដងក្នុងហ្គេម បាន 1 កាក់។ 1 កាក់ ={' '}
+          {formatRiel(coinPrice(rielPer100))}។
+        </li>
         <li>
           កូនម្នាក់បានច្រើនបំផុត {formatRiel(toRiel(dailyLimit, rielPer100))} ក្នុងមួយថ្ងៃ។
           អ្នកអាចប្តូរចំនួននេះបាន។
@@ -377,7 +385,7 @@ function RequestCard({ kid, request }: { kid: Kid; request: MoneyRequest }) {
             <span className="text-3xl text-emerald-700 leading-tight">
               {formatRiel(request.riel)}
             </span>
-            <span className="text-sm text-slate-600">{formatNumber(request.coins)} កាក់</span>
+            <span className="text-sm text-slate-600">{formatCoins(request.coins)} កាក់</span>
           </p>
         </div>
       </div>
@@ -397,21 +405,22 @@ function RequestCard({ kid, request }: { kid: Kid; request: MoneyRequest }) {
 function KidCoins({ kid }: { kid: Kid }) {
   const { coinState, updateCoins } = useCoins();
   const wallet = walletOf(coinState, kid.profileId);
+  const kidCoins = wholeCoins(wallet.coins);
   const [mode, setMode] = useState<'add' | 'remove' | null>(null);
-  const [amount, setAmount] = useState(10);
+  const [amount, setAmount] = useState(1);
   const [note, setNote] = useState('');
 
   const open = (next: 'add' | 'remove') => {
     ignoreSecondTap();
     setMode(mode === next ? null : next);
-    setAmount(10);
+    setAmount(1);
     setNote('');
   };
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     ignoreSecondTap();
-    const change = mode === 'remove' ? -amount : amount;
+    const change = (mode === 'remove' ? -amount : amount) * ANSWERS_PER_COIN;
     if (updateCoins((state) => adjustCoins(state, kid, change, note, Date.now()))) {
       playCardFlip();
       setMode(null);
@@ -427,8 +436,7 @@ function KidCoins({ kid }: { kid: Kid }) {
             {kid.name}
           </div>
           <div className="text-sm font-bold text-slate-600 tabular-nums">
-            {formatNumber(wallet.coins)} កាក់ ={' '}
-            {formatRiel(toRiel(wallet.coins, coinState.rielPer100))}
+            {formatNumber(kidCoins)} កាក់ = {formatRiel(kidCoins * coinPrice(coinState.rielPer100))}
           </div>
           {wallet.goal && (
             <div className="text-xs font-bold text-slate-500 break-words tabular-nums">
@@ -448,7 +456,7 @@ function KidCoins({ kid }: { kid: Kid }) {
           <button
             type="button"
             onClick={() => open('remove')}
-            disabled={wallet.coins === 0}
+            disabled={kidCoins === 0}
             aria-expanded={mode === 'remove'}
             className="min-h-[44px] px-3.5 rounded-xl bg-slate-100 text-sm font-bold text-slate-700 hover:bg-slate-200 disabled:opacity-40 transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
@@ -507,7 +515,7 @@ function LeftoverCoins({ from, kids }: { from: Kid; kids: Kid[] }) {
             {from.name}
           </div>
           <div className="text-sm font-bold text-slate-600 tabular-nums">
-            {formatNumber(coins + (request?.coins ?? 0))} កាក់
+            {formatNumber(wholeCoins(coins + (request?.coins ?? 0)))} កាក់
           </div>
         </div>
       </div>
@@ -580,17 +588,17 @@ function Settings({ onNewPin }: { onNewPin: () => void }) {
   return (
     <div className="space-y-4">
       <Stepper
-        label="លុយសម្រាប់ 100 កាក់"
+        label="លុយសម្រាប់ 1 កាក់"
         value={rielPer100}
         steps={MONEY_STEPS}
-        format={formatRiel}
+        format={(value) => formatRiel(coinPrice(value))}
         onChange={(value) => updateCoins((state) => ({ ...state, rielPer100: value }))}
       />
       <Stepper
         label="កាក់ច្រើនបំផុតក្នុងមួយថ្ងៃ"
         value={dailyLimit}
         steps={DAILY_LIMIT_STEPS}
-        format={formatNumber}
+        format={formatCoins}
         onChange={(value) => updateCoins((state) => ({ ...state, dailyLimit: value }))}
       />
       <p className="px-3.5 py-2.5 rounded-2xl bg-sky-50 border-2 border-sky-200 text-sm font-bold text-sky-900 tabular-nums">
@@ -616,7 +624,7 @@ function Settings({ onNewPin }: { onNewPin: () => void }) {
 }
 
 function eventText(event: CoinEvent): string {
-  const coins = `${formatNumber(event.coins)} កាក់`;
+  const coins = `${formatCoins(event.coins)} កាក់`;
   switch (event.kind) {
     case 'paid':
       return `បានឲ្យ ${event.name} ${formatRiel(event.riel)} (${coins})`;
