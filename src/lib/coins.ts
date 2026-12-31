@@ -7,12 +7,17 @@ import { FACT_BY_KEY } from './mathData';
  *
  * Coins are separate from points, so asking for money never changes the ranking. They are saved in
  * this browser only and are never sent to Firebase.
+ *
+ * One right answer is a tenth of a coin. So all `coins` and limits here and in the saved data count
+ * tenths: 340 is 34 coins. `wholeCoins` and `formatCoins` make the numbers that people see.
  */
 
 export const COINS_STORAGE_KEY = 'timespop_coins_v1';
 
-/** Kids change coins into money in steps of this many coins. */
+export const ANSWERS_PER_COIN = 10;
+/** Kids change coins into money in steps of 10 coins. */
 export const ASK_STEP = 100;
+/** Half a coin. The rules in the piggy bank say so in words. */
 export const NEW_FACT_COINS = 5;
 /** A fact counts as newly learned once it was right on this many different days. */
 export const NEW_FACT_DAYS = 3;
@@ -92,6 +97,7 @@ export interface CoinEvent {
 
 export interface CoinState {
   on: boolean;
+  /** For 100 right answers, which are 10 coins. */
   rielPer100: number;
   dailyLimit: number;
   pin: { salt: string; hash: string } | null;
@@ -105,7 +111,11 @@ export interface CoinState {
 /** What one game gave, for the end screen. */
 export interface RoundCoins {
   coins: number;
+  /** The whole coins it completed, also with right answers from earlier games, and their money. */
+  newCoins: number;
   riel: number;
+  /** All coins of this kid after the game. */
+  total: number;
   newFacts: number;
   /** What kept this round from giving more, so the kid knows what to do next. */
   limit: 'half_right' | 'day' | 'table' | null;
@@ -146,8 +156,22 @@ export function toRiel(coins: number, rielPer100: number): number {
   return Math.floor((coins * rielPer100) / 100);
 }
 
+/** The coins a kid has. The rest already counts toward the next coin. */
+export function wholeCoins(coins: number): number {
+  return Math.floor(coins / ANSWERS_PER_COIN);
+}
+
+/** What one whole coin is worth. */
+export function coinPrice(rielPer100: number): number {
+  return toRiel(ANSWERS_PER_COIN, rielPer100);
+}
+
 export function formatNumber(value: number): string {
   return value.toLocaleString('en-US');
+}
+
+export function formatCoins(coins: number): string {
+  return formatNumber(coins / ANSWERS_PER_COIN);
 }
 
 export function formatRiel(riel: number): string {
@@ -165,6 +189,11 @@ export function walletOf(state: CoinState, profileId: string): Wallet {
 
 export function coinsOnDay(wallet: Wallet, day: string): number {
   return wallet.days.find((d) => d.day === day)?.coins ?? 0;
+}
+
+/** How many whole coins came in with the last coins, like those of one game or of today. */
+export function completedCoins(wallet: Wallet, lastCoins: number): number {
+  return wholeCoins(wallet.coins) - wholeCoins(wallet.coins - lastCoins);
 }
 
 function putWallet(state: CoinState, kid: Kid, wallet: Wallet): CoinState {
@@ -206,14 +235,22 @@ export function earnCoins(
   const right = round.factResults.filter((r) => r.correct && FACT_BY_KEY[r.key]);
   // In Memory Match a miss is part of the game. Everywhere else, mostly wrong means guessing.
   const isMemory = round.mode === 'memory_match';
+  const wallet = walletOf(state, kid.profileId);
   if (right.length === 0 || (!isMemory && right.length * 2 < round.factResults.length)) {
     return {
       state,
-      earned: { coins: 0, riel: 0, newFacts: 0, limit: 'half_right', fullTables: [] },
+      earned: {
+        coins: 0,
+        newCoins: 0,
+        riel: 0,
+        total: wallet.coins,
+        newFacts: 0,
+        limit: 'half_right',
+        fullTables: [],
+      },
     };
   }
 
-  const wallet = walletOf(state, kid.profileId);
   const today = dayKey(now);
   const perTable = tableLimit(state.dailyLimit);
   const facts = { ...wallet.facts };
@@ -266,11 +303,14 @@ export function earnCoins(
     }),
   };
 
+  const newCoins = completedCoins(next, coins);
   return {
     state: putWallet(state, kid, next),
     earned: {
       coins,
-      riel: toRiel(coins, state.rielPer100),
+      newCoins,
+      riel: newCoins * coinPrice(state.rielPer100),
+      total: next.coins,
       newFacts: newFacts.length,
       limit: dayCoins >= state.dailyLimit ? 'day' : fullTables.length > 0 ? 'table' : null,
       fullTables,
@@ -342,7 +382,10 @@ export function answerRequest(
   });
 }
 
-/** Adds coins, or removes them when the amount is below zero. Never goes under zero coins. */
+/**
+ * Adds coins, or removes them when the amount is below zero. Never goes under zero coins, and never
+ * takes the right answers that are not a whole coin yet.
+ */
 export function adjustCoins(
   state: CoinState,
   kid: Kid,
@@ -351,7 +394,7 @@ export function adjustCoins(
   atMs: number
 ): CoinState {
   const wallet = walletOf(state, kid.profileId);
-  const coins = Math.max(0, wallet.coins + amount);
+  const coins = Math.max(wallet.coins % ANSWERS_PER_COIN, wallet.coins + amount);
   const changed = coins - wallet.coins;
   if (changed === 0) return state;
   return remember(putWallet(state, kid, { ...wallet, coins }), {
@@ -368,7 +411,8 @@ export function adjustCoins(
 /** Coins whose kid is no longer in the list: the profile was deleted, or the account changed. */
 export function leftoverWallets(state: CoinState, profileIds: string[]): [string, Wallet][] {
   return Object.entries(state.wallets).filter(
-    ([id, wallet]) => !profileIds.includes(id) && (wallet.coins > 0 || wallet.request)
+    ([id, wallet]) =>
+      !profileIds.includes(id) && (wholeCoins(wallet.coins) > 0 || wallet.request)
   );
 }
 
@@ -402,13 +446,14 @@ export function moveCoins(state: CoinState, fromId: string, to: Kid, atMs: numbe
     effort: addEffort(target.effort, from.effort),
     goal: target.goal ?? from.goal,
   });
+  const moved = wholeCoins(from.coins) * ANSWERS_PER_COIN;
   return remember(merged, {
     kind: 'moved',
     atMs,
     profileId: to.profileId,
     name: to.name,
-    coins: from.coins,
-    riel: toRiel(from.coins, state.rielPer100),
+    coins: moved,
+    riel: toRiel(moved, state.rielPer100),
     note: from.name,
   });
 }

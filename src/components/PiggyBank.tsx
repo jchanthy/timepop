@@ -2,25 +2,29 @@ import React, { useId, useState } from 'react';
 import { Check, ChevronDown, Hourglass, Lock, Minus, Pencil, Plus, Target } from 'lucide-react';
 import { useCoins } from '../context/CoinsContext';
 import {
+  ANSWERS_PER_COIN,
   ASK_STEP,
   askForMoney,
   cancelRequest,
   CoinEvent,
+  coinPrice,
   coinsOnDay,
+  completedCoins,
   dayKey,
+  formatCoins,
   formatNumber,
   formatRiel,
   goalProgress,
   MAX_GOAL_RIEL,
-  NEW_FACT_COINS,
   NEW_FACT_DAYS,
   setGoal,
   tableLimit,
   toRiel,
+  wholeCoins,
 } from '../lib/coins';
 import { playCardFlip, playFanfare } from '../lib/sound';
 import { ignoreSecondTap } from '../lib/taps';
-import { Coin, EffortReceipt } from './CoinParts';
+import { Coin, EffortReceipt, NextCoin } from './CoinParts';
 import { Sheet } from './Sheet';
 
 const NEWS_SHOWN_MS = 7 * 24 * 60 * 60 * 1000;
@@ -118,9 +122,9 @@ function newsText(event: CoinEvent): string | null {
     case 'not_yet':
       return `${formatRiel(event.riel)} មិនទាន់បានទេ។ កាក់នៅក្នុងកូនជ្រូកដដែល។`;
     case 'added':
-      return `ឪពុកម្តាយថែមឲ្យ ${formatNumber(event.coins)} កាក់${reason}`;
+      return `ឪពុកម្តាយថែមឲ្យ ${formatCoins(event.coins)} កាក់${reason}`;
     case 'removed':
-      return `ឪពុកម្តាយដក ${formatNumber(event.coins)} កាក់${reason}`;
+      return `ឪពុកម្តាយដក ${formatCoins(event.coins)} កាក់${reason}`;
     default:
       return null;
   }
@@ -134,6 +138,8 @@ export function PiggyBank({ onOpenParents }: { onOpenParents: () => void }) {
   if (!coinState.on) return null;
 
   const { rielPer100, dailyLimit, history } = coinState;
+  const price = coinPrice(rielPer100);
+  const kidCoins = wholeCoins(wallet.coins);
   const today = dayKey();
   const todayCoins = coinsOnDay(wallet, today);
   const progress = goalProgress(wallet, rielPer100, today);
@@ -164,15 +170,15 @@ export function PiggyBank({ onOpenParents }: { onOpenParents: () => void }) {
             <h2 className="text-lg text-rose-700">កូនជ្រូកសន្សំ</h2>
             <p className="flex flex-wrap items-center gap-x-2 text-slate-900">
               <Coin className="hidden sm:block w-9 h-9" />
-              <span className="text-4xl sm:text-5xl leading-tight">{formatNumber(wallet.coins)}</span>
+              <span className="text-4xl sm:text-5xl leading-tight">{formatNumber(kidCoins)}</span>
               <span className="text-lg">កាក់</span>
             </p>
             <p className="flex flex-wrap gap-x-1.5 text-xl sm:text-2xl text-slate-900">
               <span>
-                <span className="text-sky-500">×</span> {formatRiel(rielPer100 / 100)}
+                <span className="text-sky-500">×</span> {formatRiel(price)}
               </span>
               <span className="text-emerald-600">
-                <span className="text-amber-500">=</span> {formatRiel(toRiel(wallet.coins, rielPer100))}
+                <span className="text-amber-500">=</span> {formatRiel(kidCoins * price)}
               </span>
             </p>
           </div>
@@ -182,10 +188,11 @@ export function PiggyBank({ onOpenParents }: { onOpenParents: () => void }) {
           <div className="flex items-center justify-between text-sm font-bold text-slate-700 tabular-nums">
             <span>{todayCoins >= dailyLimit ? 'ថ្ងៃនេះគ្រប់ហើយ!' : 'ថ្ងៃនេះ'}</span>
             <span>
-              {todayCoins}/{dailyLimit}
+              {completedCoins(wallet, todayCoins)}/{formatCoins(dailyLimit)}
             </span>
           </div>
           <Bar percent={Math.min(100, (todayCoins / dailyLimit) * 100)} color="bg-amber-400" />
+          {todayCoins < dailyLimit && <NextCoin coins={wallet.coins} />}
         </div>
 
         {saveFailed && (
@@ -294,7 +301,7 @@ export function PiggyBank({ onOpenParents }: { onOpenParents: () => void }) {
             </button>
             {!canAsk && (
               <p className="text-center text-sm font-bold text-slate-600 tabular-nums">
-                នៅខ្វះ {ASK_STEP - wallet.coins} កាក់ទៀត
+                នៅខ្វះ {wholeCoins(ASK_STEP) - kidCoins} កាក់ទៀត
               </p>
             )}
           </>
@@ -307,12 +314,11 @@ export function PiggyBank({ onOpenParents }: { onOpenParents: () => void }) {
           ធ្វើម៉េចទើបបានកាក់?
         </summary>
         <ul className="pb-2 space-y-1.5 text-sm font-semibold text-slate-700">
-          <li>ឆ្លើយត្រូវ 1 ដង ក្នុងហ្គេម = 1 កាក់</li>
+          <li>ឆ្លើយត្រូវ {ANSWERS_PER_COIN} ដង ក្នុងហ្គេម = 1 កាក់</li>
+          <li>ឆ្លើយលំហាត់ដដែលត្រូវ {NEW_FACT_DAYS} ថ្ងៃផ្សេងគ្នា = ថែមកន្លះកាក់</li>
           <li>
-            ឆ្លើយលំហាត់ដដែលត្រូវ {NEW_FACT_DAYS} ថ្ងៃផ្សេងគ្នា = ថែម {NEW_FACT_COINS} កាក់
-          </li>
-          <li>
-            មួយថ្ងៃបានច្រើនបំផុត {dailyLimit} កាក់ ហើយមេគុណមួយច្រើនបំផុត {tableLimit(dailyLimit)} កាក់
+            មួយថ្ងៃបានច្រើនបំផុត {formatCoins(dailyLimit)} កាក់ ហើយមេគុណមួយច្រើនបំផុត{' '}
+            {formatCoins(tableLimit(dailyLimit))} កាក់
           </li>
         </ul>
       </details>
@@ -348,7 +354,7 @@ function AskSheet({ onClose }: { onClose: () => void }) {
       <div aria-live="polite" className="text-center font-display font-extrabold tabular-nums">
         <div className="inline-flex items-center gap-1.5 text-lg text-slate-700">
           <Coin />
-          {formatNumber(coins)} កាក់
+          {formatCoins(coins)} កាក់
         </div>
         <div className="text-4xl text-emerald-600 leading-tight">{riel}</div>
       </div>
@@ -359,7 +365,7 @@ function AskSheet({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={() => pick(coins - ASK_STEP)}
             disabled={coins <= ASK_STEP}
-            aria-label={`ដក ${ASK_STEP} កាក់`}
+            aria-label={`ដក ${formatCoins(ASK_STEP)} កាក់`}
             className={STEP_BUTTON}
           >
             <Minus className="w-6 h-6" />
@@ -370,13 +376,13 @@ function AskSheet({ onClose }: { onClose: () => void }) {
             disabled={coins === most}
             className="min-h-[44px] px-3 rounded-2xl text-sm font-bold text-sky-700 hover:bg-sky-50 disabled:opacity-40 transition-colors cursor-pointer disabled:cursor-default"
           >
-            យកទាំងអស់ ({formatNumber(most)} កាក់)
+            យកទាំងអស់ ({formatCoins(most)} កាក់)
           </button>
           <button
             type="button"
             onClick={() => pick(coins + ASK_STEP)}
             disabled={coins >= most}
-            aria-label={`ថែម ${ASK_STEP} កាក់`}
+            aria-label={`ថែម ${formatCoins(ASK_STEP)} កាក់`}
             className={STEP_BUTTON}
           >
             <Plus className="w-6 h-6" />
@@ -422,7 +428,7 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
   const { coinState, kid, wallet, updateCoins } = useCoins();
   const [name, setName] = useState(wallet.goal?.name ?? '');
   const [riel, setRiel] = useState(wallet.goal?.riel ?? 0);
-  const neededCoins = Math.ceil((riel * 100) / coinState.rielPer100);
+  const neededCoins = Math.ceil(riel / coinPrice(coinState.rielPer100));
   const canSave = name.trim().length > 0 && riel >= 100;
 
   const save = (e: React.FormEvent) => {
