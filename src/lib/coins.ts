@@ -470,7 +470,8 @@ export function goalProgress(
   coins = wallet.coins
 ): { percent: number; daysLeft: number | null } | null {
   if (!wallet.goal) return null;
-  const needed = Math.ceil((wallet.goal.riel * 100) / rielPer100);
+  // Like in the piggy bank, only whole coins are worth money
+  const needed = Math.ceil(wallet.goal.riel / coinPrice(rielPer100)) * ANSWERS_PER_COIN;
   const percent = Math.min(100, Math.floor((coins / needed) * 100));
 
   // Today is not over yet, so it only counts when there are not enough other days

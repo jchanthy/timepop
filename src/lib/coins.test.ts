@@ -265,10 +265,18 @@ test('the goal shows its days only after 3 days of practice', () => {
   state = play(state, answers(4, 40), day(3)).state;
   assert.deepEqual(progress(3), { percent: 12, daysLeft: 22 });
 
-  // One coin this morning does not make the goal look further away
+  // One right answer this morning does not make the goal look further away
   state = play(state, answers(5, 1), day(4)).state;
   assert.deepEqual(progress(4), { percent: 12, daysLeft: 22 });
   assert.deepEqual(progress(4, 1000), { percent: 100, daysLeft: 0 });
+});
+
+test('the goal is full when the whole coins are worth its price, not earlier', () => {
+  // With coins of 1,000៛, a pen of 1,500៛ needs 2 coins
+  const wallet = { ...walletOf(start, 'maya'), goal: { name: 'Pen', riel: 1500 } };
+  const percent = (coins: number) => goalProgress(wallet, 10000, dayKey(day(1)), coins)?.percent;
+  assert.equal(percent(19), 95);
+  assert.equal(percent(20), 100);
 });
 
 test('being paid the price of the goal finishes the goal', () => {
