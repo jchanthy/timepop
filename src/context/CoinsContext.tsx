@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -44,9 +45,11 @@ export function toKid(profile: StudentProfile): Kid {
 }
 
 export function CoinsProvider({ children }: { children: React.ReactNode }) {
-  const { activeProfile } = useApp();
+  const { activeProfile, kidsReady } = useApp();
   const [coinState, setCoinState] = useState<CoinState>(loadCoins);
   const [saveFailed, setSaveFailed] = useState(false);
+  // Rounds from before `kidsReady`. Their coins come as soon as we know which kid played.
+  const earlyRoundsRef = useRef<CompletedRoundPayload[]>([]);
 
   // Follow changes made in another tab
   useEffect(() => {
@@ -72,6 +75,10 @@ export function CoinsProvider({ children }: { children: React.ReactNode }) {
 
   const earnCoinsForRound = useCallback(
     (round: CompletedRoundPayload) => {
+      if (!kidsReady) {
+        earlyRoundsRef.current.push(round);
+        return null;
+      }
       let earned: RoundCoins | null = null;
       const saved = updateCoins((state) => {
         const result = earnCoins(state, kid, round, new Date());
@@ -80,8 +87,13 @@ export function CoinsProvider({ children }: { children: React.ReactNode }) {
       });
       return saved ? earned : null;
     },
-    [kid, updateCoins]
+    [kid, kidsReady, updateCoins]
   );
+
+  useEffect(() => {
+    if (!kidsReady) return;
+    for (const round of earlyRoundsRef.current.splice(0)) earnCoinsForRound(round);
+  }, [kidsReady, earnCoinsForRound]);
 
   const value = useMemo<CoinsContextValue>(
     () => ({

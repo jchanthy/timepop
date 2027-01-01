@@ -181,6 +181,8 @@ interface AppContextValue {
   user: User | null;
   isGoogleUser: boolean;
   authReady: boolean;
+  /** False until the kids of the signed-in account are loaded, or we know nobody is signed in. */
+  kidsReady: boolean;
   isSyncing: boolean;
   syncError: string | null;
   clearSyncError: () => void;
@@ -234,6 +236,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [cloudSessions, setCloudSessions] = useState<GameSession[]>([]);
   const [cloudLeaderboard, setCloudLeaderboard] = useState<WeeklyLeaderboardEntry[]>([]);
   const [cloudLoaded, setCloudLoaded] = useState(false);
+  const [rankingLoaded, setRankingLoaded] = useState(false);
 
   const [activeProfileId, setActiveProfileId] = useState<string>(() => {
     try {
@@ -257,6 +260,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const migratedForUidRef = useRef<string | null>(null);
   const anonAttemptedRef = useRef(false);
   const urlInviteHandledRef = useRef(false);
+  // Flashcards and rounds from before `kidsReady`. They are counted as soon as it is true.
+  const earlyResultsRef = useRef<({ factKey: string; known: boolean } | CompletedRoundPayload)[]>([]);
 
   // Persist local guest state
   useEffect(() => {
@@ -293,6 +298,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCloudSessions([]);
         setCloudLeaderboard([]);
         setCloudLoaded(false);
+        setRankingLoaded(false);
         migratedForUidRef.current = null;
         if (!anonAttemptedRef.current) {
           anonAttemptedRef.current = true;
@@ -475,6 +481,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           };
         });
         setCloudLeaderboard(list);
+        if (!snapshot.metadata.fromCache) setRankingLoaded(true);
         if (profilesReady) setIsSyncing(false);
       },
       (error) => {
@@ -505,17 +512,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return found ?? profiles[0] ?? createDefaultProfile('Maya', 'fox', user?.uid || 'local');
   }, [profiles, activeProfileId, user]);
 
+  // Until the signed-in account's kids are loaded, the list still holds the kids of this device, or
+  // of the guest who was playing before
+  const kidsReady = authReady && (!user || profiles[0]?.ownerUid === user.uid);
+
   // Remember who is playing, so points and coins still go to the same kid when the page opens again
   useEffect(() => {
-    // Until the signed-in account's kids are loaded, the list still holds the kids of this device
-    if (!authReady || (user && !cloudLoaded)) return;
+    if (!kidsReady) return;
     setActiveProfileId(activeProfile.profileId);
     try {
       window.localStorage.setItem(ACTIVE_PROFILE_KEY, activeProfile.profileId);
     } catch {
       // Ignore
     }
-  }, [activeProfile.profileId, authReady, user, cloudLoaded]);
+  }, [activeProfile.profileId, kidsReady]);
 
   const sessions = useMemo(() => {
     const source = user && cloudLoaded ? cloudSessions : localSessions;
@@ -987,7 +997,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Auto-accept friend QR invite links opened via phone camera or shared link (?tp_friend=...)
   useEffect(() => {
-    if (urlInviteHandledRef.current || !activeProfile?.profileId) return;
+    // Adding a friend saves the whole kid, so wait for the right kid with the early results counted
+    if (!kidsReady || earlyResultsRef.current.length > 0 || urlInviteHandledRef.current) return;
     try {
       const url = new URL(window.location.href);
       if (!url.searchParams.has('tp_friend')) return;
@@ -999,10 +1010,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore invalid URL environments
     }
-  }, [activeProfile?.profileId, addFriendFromQr]);
+  }, [kidsReady, addFriendFromQr]);
 
   const computeProjectedWeeklyRank = useCallback(
-    (profileId: string, newWeeklyPoints: number): number => {
+    (profileId: string, newWeeklyPoints: number): number | null => {
+      // Before the ranking is loaded everybody would be number 1, and win a trophy for it
+      if (user && !rankingLoaded) return null;
       const currentWeekRows = leaderboardEntries
         .filter((e) => e.weekKey === currentWeekKey && e.profileId !== profileId)
         .map((e) => e.weeklyPoints);
@@ -1010,12 +1023,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       currentWeekRows.sort((a, b) => b - a);
       return currentWeekRows.indexOf(newWeeklyPoints) + 1;
     },
-    [leaderboardEntries, currentWeekKey]
+    [leaderboardEntries, currentWeekKey, user, rankingLoaded]
   );
 
-  const recordFlashcardAttempt = useCallback(
-    (factKey: string, known: boolean) => {
-      const base = normalizeWeekRollover(activeProfile, currentWeekKey);
+  const countFlashcard = useCallback(
+    (kid: StudentProfile, factKey: string, known: boolean): StudentProfile => {
+      const base = normalizeWeekRollover(kid, currentWeekKey);
       const nextMastery = applyFactAttempt(base.factMastery, factKey, known);
       const masteredCount = countMasteredFacts(nextMastery);
       const earnedPts = known ? 10 : 2;
@@ -1056,13 +1069,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           prev.map((p) => (p.profileId === finalProfile.profileId ? finalProfile : p))
         );
       }
+
+      return finalProfile;
     },
-    [activeProfile, currentWeekKey, computeProjectedWeeklyRank, queueNotifications, user]
+    [currentWeekKey, computeProjectedWeeklyRank, queueNotifications, user]
   );
 
-  const recordCompletedRound = useCallback(
-    (payload: CompletedRoundPayload): UnlockNotification[] => {
-      const base = normalizeWeekRollover(activeProfile, currentWeekKey);
+  const countRound = useCallback(
+    (kid: StudentProfile, payload: CompletedRoundPayload) => {
+      const base = normalizeWeekRollover(kid, currentWeekKey);
       let nextMastery = base.factMastery;
       for (const item of payload.factResults) {
         nextMastery = applyFactAttempt(nextMastery, item.key, item.correct);
@@ -1128,10 +1143,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setLocalSessions((prev) => [newSession, ...prev].slice(0, 60));
       }
 
-      return rewards.newlyUnlocked;
+      return { kid: finalProfile, newlyUnlocked: rewards.newlyUnlocked };
     },
-    [activeProfile, currentWeekKey, computeProjectedWeeklyRank, queueNotifications, user]
+    [currentWeekKey, computeProjectedWeeklyRank, queueNotifications, user]
   );
+
+  const recordFlashcardAttempt = useCallback(
+    (factKey: string, known: boolean) => {
+      if (kidsReady) countFlashcard(activeProfile, factKey, known);
+      else earlyResultsRef.current.push({ factKey, known });
+    },
+    [activeProfile, kidsReady, countFlashcard]
+  );
+
+  const recordCompletedRound = useCallback(
+    (payload: CompletedRoundPayload): UnlockNotification[] => {
+      if (kidsReady) return countRound(activeProfile, payload).newlyUnlocked;
+      earlyResultsRef.current.push(payload);
+      return [];
+    },
+    [activeProfile, kidsReady, countRound]
+  );
+
+  useEffect(() => {
+    if (!kidsReady) return;
+    // Each result starts from the points of the one before
+    let kid = activeProfile;
+    for (const result of earlyResultsRef.current.splice(0)) {
+      kid =
+        'known' in result
+          ? countFlashcard(kid, result.factKey, result.known)
+          : countRound(kid, result).kid;
+    }
+  }, [kidsReady, activeProfile, countFlashcard, countRound]);
 
   const clearSyncError = useCallback(() => setSyncError(null), []);
 
@@ -1140,6 +1184,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       user,
       isGoogleUser,
       authReady,
+      kidsReady,
       isSyncing,
       syncError,
       clearSyncError,
@@ -1175,6 +1220,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       user,
       isGoogleUser,
       authReady,
+      kidsReady,
       isSyncing,
       syncError,
       clearSyncError,
