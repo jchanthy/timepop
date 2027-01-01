@@ -1,4 +1,4 @@
-import { FirebaseError, initializeApp } from 'firebase/app';
+import { initializeApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -12,10 +12,9 @@ import {
   disableNetwork,
   doc,
   DocumentReference,
-  getDoc,
-  getDocFromCache,
   getDocFromServer,
   getFirestore,
+  onSnapshot,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -273,17 +272,28 @@ export async function createCloudStudentProfile(
   }
 }
 
-async function rankingRowExists(rowRef: DocumentReference): Promise<boolean> {
-  try {
-    // The ranking list is usually loaded already, so look there before asking the server
-    const row = await getDocFromCache(rowRef).catch(() => getDoc(rowRef));
-    return row.exists();
-  } catch (error) {
-    // firestore.rules refuse to read a row that does not exist yet, like at the start of a week.
-    // Firestore's errors are not `instanceof FirestoreError`, only `instanceof FirebaseError`.
-    if (error instanceof FirebaseError && error.code === 'permission-denied') return false;
-    throw error;
-  }
+/**
+ * Knows it at once when the ranking list with this row is loaded. If not, it asks the server, and
+ * without a connection it waits until the server can answer.
+ */
+function rankingRowExists(rowRef: DocumentReference): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const stop = onSnapshot(
+      rowRef,
+      { includeMetadataChanges: true },
+      (row) => {
+        const isUnknown = !row.exists() && row.metadata.fromCache;
+        if (isUnknown) return;
+        stop();
+        resolve(row.exists());
+      },
+      (error) => {
+        // firestore.rules refuse to read a row that does not exist yet, like at the start of a week
+        if (error.code === 'permission-denied') resolve(false);
+        else reject(error);
+      }
+    );
+  });
 }
 
 type RankingRow = ReturnType<typeof buildSanitizedLeaderboardFields>;
